@@ -42,8 +42,8 @@ export function exportCsv(event: EventItem, summary: EventSummary, expenses: Exp
     ['Saldo restante', num(summary.remaining)],
     [],
     ['RESUMEN POR CATEGORÍA'],
-    ['Categoría', 'Cotizado (elegido)', 'Gastado', 'Cantidad de gastos'],
-    ...summary.byCategory.map((c) => [c.label, num(c.quoted), num(c.spent), c.count]),
+    ['Categoría', 'Planificado', 'Cotizado (elegido)', 'Gastado', 'Cantidad de gastos'],
+    ...summary.byCategory.map((c) => [c.label, num(c.planned), num(c.quoted), num(c.spent), c.count]),
     [],
     ['GASTOS'],
     ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto', 'Boleta'],
@@ -110,18 +110,19 @@ export async function exportPdf(event: EventItem, summary: EventSummary, expense
 
   autoTable(doc, {
     startY: lastY() + 20,
-    head: [['Categoría', 'Cotizado (elegido)', 'Gastado', '% del gasto', 'Gastos']],
+    head: [['Categoría', 'Planificado', 'Cotizado (elegido)', 'Gastado', '% del gasto', 'Gastos']],
     body: summary.byCategory.map((c) => [
       c.label,
+      money(c.planned),
       money(c.quoted),
       money(c.spent),
       summary.spent > 0 ? `${((c.spent / summary.spent) * 100).toFixed(1)} %` : '—',
       String(c.count),
     ]),
-    foot: [['Total', money(summary.quotedSelected), money(summary.spent), summary.spent > 0 ? '100 %' : '—', String(summary.expenseCount)]],
+    foot: [['Total', money(summary.plannedTotal), money(summary.quotedSelected), money(summary.spent), summary.spent > 0 ? '100 %' : '—', String(summary.expenseCount)]],
     headStyles: { fillColor: [15, 23, 42] },
     footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
-    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+    columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
     didParseCell: (data) => {
       if (data.section !== 'body' && data.column.index > 0) data.cell.styles.halign = 'right'
     },

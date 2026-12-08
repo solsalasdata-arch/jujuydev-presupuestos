@@ -32,9 +32,11 @@ export function SummaryCards({ summary, currency, showQuoted }: { summary: Event
             label="Cotizado (elegidas)"
             value={formatMoney(summary.quotedSelected, currency)}
             hint={
-              summary.budget > 0
-                ? `${((summary.quotedSelected / summary.budget) * 100).toFixed(0)} % del presupuesto`
-                : undefined
+              summary.plannedTotal > 0
+                ? `Planificado: ${formatMoney(summary.plannedTotal, currency)}`
+                : summary.budget > 0
+                  ? `${((summary.quotedSelected / summary.budget) * 100).toFixed(0)} % del presupuesto`
+                  : undefined
             }
             tone="slate"
           />

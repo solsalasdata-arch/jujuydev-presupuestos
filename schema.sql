@@ -46,6 +46,7 @@ create table if not exists public.events (
   end_date       date,
   sponsor_name   text,
   sponsor_budget numeric(14, 2) not null default 0 check (sponsor_budget >= 0),
+  category_budgets jsonb not null default '{}'::jsonb,   -- planificado por rubro: {"coffee_break": 200000, ...}
   currency       text not null default 'ARS' check (currency in ('ARS', 'USD', 'USDC', 'SOL')),
   is_public      boolean not null default true,
   created_by     uuid references auth.users (id) on delete set null default auth.uid(),
@@ -53,6 +54,8 @@ create table if not exists public.events (
   updated_at     timestamptz not null default now(),
   constraint events_dates_chk check (end_date is null or start_date is null or end_date >= start_date)
 );
+
+alter table public.events add column if not exists category_budgets jsonb not null default '{}'::jsonb;
 
 -- ---------------------------------------------------------------------
 -- Cotizaciones (precios consultados a proveedores antes del evento)

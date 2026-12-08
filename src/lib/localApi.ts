@@ -58,6 +58,8 @@ function save(db: Db) {
   }
 }
 
+const withDefaults = (e: EventItem): EventItem => ({ ...e, category_budgets: e.category_budgets ?? {} })
+
 function requireOrganizer() {
   if (sessionStorage.getItem(SESSION_KEY) !== '1') throw new Error('Necesitás ingresar como organizador')
 }
@@ -102,12 +104,12 @@ export const localApi: Api = {
     const isOrg = sessionStorage.getItem(SESSION_KEY) === '1'
     const rows = load().events.filter((e) => isOrg || e.is_public)
     rows.sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? ''))
-    return delay(rows)
+    return delay(rows.map(withDefaults))
   },
   async getEvent(id) {
     const isOrg = sessionStorage.getItem(SESSION_KEY) === '1'
     const ev = load().events.find((e) => e.id === id && (isOrg || e.is_public))
-    return delay(ev ?? null)
+    return delay(ev ? withDefaults(ev) : null)
   },
   async createEvent(input) {
     requireOrganizer()
@@ -256,6 +258,7 @@ function seed(): Db {
     end_date: '2026-12-13',
     sponsor_name: 'Solana Foundation',
     sponsor_budget: 1500000,
+    category_budgets: { coffee_break: 200000, almuerzo: 450000, logistica: 120000, premios: 500000 },
     currency: 'ARS',
     is_public: true,
     created_at: ts,
