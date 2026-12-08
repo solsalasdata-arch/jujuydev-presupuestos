@@ -82,6 +82,7 @@ export function OrganizerEvent() {
 
       {tab === 'cotizaciones' && (
         <QuotesTab
+          event={event}
           eventId={event.id}
           currency={event.currency}
           quotes={quotes}
