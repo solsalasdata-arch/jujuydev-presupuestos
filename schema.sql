@@ -1,5 +1,5 @@
 -- =====================================================================
---  JujuyDev · Presupuestos transparentes — schema.sql
+--  Kount · Presupuestos transparentes — schema.sql
 --  Pegar completo en Supabase → SQL Editor → Run. Es idempotente.
 --
 --  Modelo de permisos:

@@ -96,7 +96,7 @@ export async function exportPdf(event: EventItem, summary: EventSummary, expense
     .filter(Boolean)
     .join('  ·  ')
   doc.text(meta, 40, 62)
-  doc.text(`JujuyDev · Reporte de transparencia · generado el ${new Date().toLocaleString('es-AR')}`, 40, 78)
+  doc.text(`Kount · Reporte de transparencia · generado el ${new Date().toLocaleString('es-AR')}`, 40, 78)
 
   doc.setTextColor(15, 23, 42)
   autoTable(doc, {

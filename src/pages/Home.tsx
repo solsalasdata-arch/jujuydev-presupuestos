@@ -22,9 +22,9 @@ export function Home() {
   return (
     <div className="space-y-8">
       <section className="space-y-3 py-4 text-center sm:py-8">
-        <p className="text-xs font-semibold tracking-[0.2em] text-violet-600 uppercase">Comunidad JujuyDev</p>
+        <p className="text-xs font-semibold tracking-[0.2em] text-violet-600 uppercase">Kount</p>
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-          Presupuestos <span className="text-sol-gradient">transparentes</span> para eventos tech
+          Presupuestos <span className="text-sol-gradient">transparentes</span> para eventos y comunidades
         </h1>
         <p className="mx-auto max-w-2xl text-slate-600">
           Cada aporte de sponsors se rinde con cotizaciones, gastos reales y la foto de cada boleta. Elegí un evento para ver su

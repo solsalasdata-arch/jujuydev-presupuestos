@@ -43,7 +43,7 @@ export function OrganizerLogin() {
               <input type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
           )}
-          <Field label={demo ? 'Clave' : 'Contraseña'} hint={demo ? 'En modo demo la clave por defecto es "jujuydev".' : undefined}>
+          <Field label={demo ? 'Clave' : 'Contraseña'} hint={demo ? 'En modo demo la clave por defecto es "kount".' : undefined}>
             <input
               type="password"
               className="input"
