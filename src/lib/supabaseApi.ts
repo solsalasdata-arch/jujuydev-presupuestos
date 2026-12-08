@@ -99,7 +99,9 @@ export const supabaseApi: Api = {
     return toQuote(check(await client().from('quotes').insert(input).select().single()) as Quote)
   },
   async updateQuote(id, patch) {
-    return toQuote(check(await client().from('quotes').update(patch).eq('id', id).select().single()) as Quote)
+    // Una cotización sin precio no puede quedar elegida (el trigger de la base también lo asegura).
+    const row = patch.amount === null ? { ...patch, is_selected: false } : patch
+    return toQuote(check(await client().from('quotes').update(row).eq('id', id).select().single()) as Quote)
   },
   async deleteQuote(id) {
     check(await client().from('quotes').delete().eq('id', id))

@@ -133,6 +133,25 @@ drop trigger if exists expenses_touch on public.expenses;
 create trigger expenses_touch before update on public.expenses
   for each row execute function public.touch_updated_at();
 
+-- Una cotización sin precio (pendiente) nunca queda elegida.
+create or replace function public.unselect_unpriced_quote()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.amount is null then
+    new.is_selected := false;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists quotes_unselect_unpriced on public.quotes;
+create trigger quotes_unselect_unpriced before insert or update on public.quotes
+  for each row execute function public.unselect_unpriced_quote();
+
+update public.quotes set is_selected = false where amount is null and is_selected;
+
 -- ---------------------------------------------------------------------
 -- Marcar / desmarcar cotización elegida (atómico)
 -- ---------------------------------------------------------------------

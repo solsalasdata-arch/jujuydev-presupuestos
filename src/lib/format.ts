@@ -34,12 +34,18 @@ export function percent(part: number, total: number): number {
   return (part / total) * 100
 }
 
-/** Link de WhatsApp si el contacto parece un teléfono argentino (ej. "388 471 3640"). */
+/** Link de WhatsApp si el contacto parece un celular argentino (ej. "388 471 3640", "0388 15 471 3640", "+54 9 388 471 3640"). */
 export function whatsappLink(contact: string | null | undefined): string | null {
-  if (!contact || /@|https?:/i.test(contact)) return null
-  let digits = contact.replace(/\D/g, '')
-  if (digits.length < 10 || digits.length > 13) return null
-  if (digits.startsWith('0')) digits = digits.slice(1)
-  if (!digits.startsWith('54')) digits = `549${digits}`
-  return `https://wa.me/${digits}`
+  if (!contact || /@|https?:|\.com/i.test(contact)) return null
+  let d = contact.replace(/\D/g, '')
+  if (d.startsWith('54')) d = d.slice(d.startsWith('549') ? 3 : 2)
+  if (d.startsWith('0')) d = d.slice(1)
+  // Formato nacional con "15" entre el código de área (2 a 4 dígitos) y el número.
+  if (d.length === 12) {
+    const at = [2, 3, 4].find((p) => d.slice(p, p + 2) === '15')
+    if (at == null) return null
+    d = d.slice(0, at) + d.slice(at + 2)
+  }
+  if (d.length !== 10) return null
+  return `https://wa.me/549${d}`
 }
