@@ -17,7 +17,7 @@ export function Layout() {
           <Link to="/" className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-8 w-8" />
             <span className="leading-tight">
-              <span className="block text-sm font-bold text-white">JujuyDev</span>
+              <span className="block text-sm font-bold text-white">Kount</span>
               <span className="block text-[11px] font-medium tracking-wide text-slate-400 uppercase">Presupuestos abiertos</span>
             </span>
           </Link>
@@ -50,7 +50,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500 print:hidden">
-        Hecho por la comunidad <strong>JujuyDev</strong> · Cada peso, con su boleta.
+        <strong>Kount</strong> · Cada peso, con su boleta. · Creado por la comunidad JujuyDev
       </footer>
     </div>
   )

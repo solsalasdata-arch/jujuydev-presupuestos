@@ -1,6 +1,6 @@
-# JujuyDev · Presupuestos transparentes
+# Kount · Presupuestos transparentes
 
-Gestión y rendición de cuentas de los presupuestos de eventos tech de la comunidad **JujuyDev**
+**Kount** es una app abierta de gestión y rendición de cuentas de presupuestos para eventos de comunidades. Nació en la comunidad **JujuyDev**
 (ej. *Hackathon D3 Pack con Solana*): cotizaciones, gastos reales con foto de boleta y una vista
 pública de solo lectura para la comunidad y los sponsors.
 
@@ -35,7 +35,7 @@ npm run dev
 ```
 
 Sin variables de Supabase la app arranca en **modo demo** (datos de ejemplo en `localStorage`, clave
-de organizador `jujuydev`, configurable con `VITE_DEMO_ORGANIZER_KEY`). Sirve para probar la UI sin backend.
+de organizador `kount`, configurable con `VITE_DEMO_ORGANIZER_KEY`). Sirve para probar la UI sin backend.
 
 ### Configurar Supabase
 

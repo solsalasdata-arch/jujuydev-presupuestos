@@ -5,9 +5,11 @@ import type { Category, EventItem, Expense, Quote, ReceiptChange } from './types
 
 /** Implementación "modo demo": guarda todo en localStorage (sin Supabase). */
 
-const KEY = 'jujuydev-presupuestos:v1'
-const SESSION_KEY = 'jujuydev-presupuestos:organizer'
-const DEMO_KEY = (import.meta.env.VITE_DEMO_ORGANIZER_KEY as string | undefined) || 'jujuydev'
+const KEY = 'kount:v1'
+/** Clave usada antes del cambio de nombre; se migra al primer uso. */
+const LEGACY_KEY = 'jujuydev-presupuestos:v1'
+const SESSION_KEY = 'kount:organizer'
+const DEMO_KEY = (import.meta.env.VITE_DEMO_ORGANIZER_KEY as string | undefined) || 'kount'
 
 interface Db {
   events: EventItem[]
@@ -21,7 +23,7 @@ const now = () => new Date().toISOString()
 const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 60))
 
 function load(): Db {
-  const raw = localStorage.getItem(KEY)
+  const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
   if (raw) {
     try {
       return JSON.parse(raw) as Db
