@@ -1,14 +1,16 @@
-import { BadgeCheck, Circle, ClipboardList, Hourglass, MessageCircle, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
+import { BadgeCheck, Check, Circle, ClipboardList, Copy, Hourglass, MessageCircle, Pencil, Plus, ReceiptText, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../lib/api'
 import { CATEGORIES, pricedAmounts } from '../lib/categories'
 import { formatDate, formatMoney, whatsappLink } from '../lib/format'
-import type { Currency, Expense, Quote } from '../lib/types'
+import { quoteRequestMessage, whatsappWithText } from '../lib/quoteRequest'
+import type { Currency, EventItem, Expense, Quote } from '../lib/types'
 import { Modal } from './Modal'
 import { QuoteForm } from './QuoteForm'
 import { Empty, ErrorBox } from './States'
 
 interface Props {
+  event: EventItem
   eventId: string
   currency: Currency
   quotes: Quote[]
@@ -17,10 +19,21 @@ interface Props {
   onRegisterExpense(q: Quote): void
 }
 
-export function QuotesTab({ eventId, currency, quotes, expenses, onChanged, onRegisterExpense }: Props) {
+export function QuotesTab({ event, eventId, currency, quotes, expenses, onChanged, onRegisterExpense }: Props) {
   const [editing, setEditing] = useState<Quote | 'new' | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  async function copyRequest(q: Quote) {
+    try {
+      await navigator.clipboard.writeText(quoteRequestMessage(event, q))
+      setCopiedId(q.id)
+      setTimeout(() => setCopiedId((c) => (c === q.id ? null : c)), 2000)
+    } catch {
+      setError('No se pudo copiar el mensaje al portapapeles')
+    }
+  }
 
   const groups = CATEGORIES.map((c) => {
     const qs = quotes.filter((q) => q.category === c.id)
@@ -144,6 +157,22 @@ export function QuotesTab({ eventId, currency, quotes, expenses, onChanged, onRe
                             <span className="text-base font-semibold whitespace-nowrap text-slate-900">{formatMoney(q.amount, currency)}</span>
                           )}
                           <div className="flex gap-1">
+                            {q.amount == null && whatsappLink(q.contact) && (
+                              <a
+                                className="btn-icon text-emerald-600"
+                                title="Pedir presupuesto por WhatsApp (mensaje prearmado)"
+                                href={whatsappWithText(whatsappLink(q.contact)!, quoteRequestMessage(event, q))}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <Send size={15} />
+                              </a>
+                            )}
+                            {q.amount == null && (
+                              <button type="button" className="btn-icon" title="Copiar mensaje para pedir presupuesto" onClick={() => void copyRequest(q)}>
+                                {copiedId === q.id ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn-icon text-violet-600"
