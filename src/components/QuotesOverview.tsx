@@ -1,5 +1,5 @@
 import { BadgeCheck } from 'lucide-react'
-import { CATEGORIES } from '../lib/categories'
+import { CATEGORIES, pricedAmounts } from '../lib/categories'
 import { formatDate, formatMoney } from '../lib/format'
 import type { Currency, Quote } from '../lib/types'
 
@@ -10,7 +10,8 @@ export function QuotesOverview({ quotes, currency }: { quotes: Quote[]; currency
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {groups.map((g) => {
-        const min = Math.min(...g.quotes.map((q) => q.amount))
+        const priced = pricedAmounts(g.quotes)
+        const min = priced.length ? Math.min(...priced) : 0
         return (
           <div key={g.id} className="card min-w-0 p-4">
             <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -38,8 +39,12 @@ export function QuotesOverview({ quotes, currency }: { quotes: Quote[]; currency
                     </p>
                   </div>
                   <div className="text-right whitespace-nowrap">
-                    <p className="font-semibold text-slate-900">{formatMoney(q.amount, currency)}</p>
-                    {g.quotes.length > 1 && q.amount === min && <p className="text-[11px] font-medium text-emerald-700">Más barata</p>}
+                    {q.amount == null ? (
+                      <p className="text-xs font-medium text-amber-700">Pendiente</p>
+                    ) : (
+                      <p className="font-semibold text-slate-900">{formatMoney(q.amount, currency)}</p>
+                    )}
+                    {priced.length > 1 && q.amount === min && <p className="text-[11px] font-medium text-emerald-700">Más barata</p>}
                   </div>
                 </li>
               ))}

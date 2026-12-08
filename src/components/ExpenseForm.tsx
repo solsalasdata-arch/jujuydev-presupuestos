@@ -12,7 +12,7 @@ export interface ExpenseDraft {
   supplier?: string
   category?: Category
   description?: string
-  amount?: number
+  amount?: number | null
   quote_id?: string | null
 }
 
@@ -50,7 +50,11 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
     return () => URL.revokeObjectURL(url)
   }, [file])
 
-  const categoryQuotes = useMemo(() => quotes.filter((q) => q.category === category), [quotes, category])
+  // Solo cotizaciones con precio (o la que el gasto ya tenía asociada).
+  const categoryQuotes = useMemo(
+    () => quotes.filter((q) => q.category === category && (q.amount != null || q.id === initial?.quote_id)),
+    [quotes, category, initial?.quote_id],
+  )
   const existingUrl = initial?.receipt_path && !removeExisting ? api.receiptUrl(initial.receipt_path) : null
   const shownUrl = preview ?? existingUrl
   const shownIsPdf = file ? file.type === 'application/pdf' : shownUrl ? isPdf(shownUrl) : false
@@ -114,7 +118,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
             {categoryQuotes.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.is_selected ? '★ ' : ''}
-                {q.supplier} · {q.item} · {formatMoney(q.amount, currency)}
+                {q.supplier} · {q.item} · {q.amount == null ? 'sin precio' : formatMoney(q.amount, currency)}
               </option>
             ))}
           </select>

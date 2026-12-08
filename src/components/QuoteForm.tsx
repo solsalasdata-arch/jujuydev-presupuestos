@@ -19,7 +19,8 @@ export function QuoteForm({ eventId, currency, initial, onSubmit, onCancel }: Pr
   const [category, setCategory] = useState<Category>(initial?.category ?? 'coffee_break')
   const [supplier, setSupplier] = useState(initial?.supplier ?? '')
   const [item, setItem] = useState(initial?.item ?? '')
-  const [amount, setAmount] = useState(initial ? String(initial.amount).replace('.', ',') : '')
+  const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount).replace('.', ',') : '')
+  const [contact, setContact] = useState(initial?.contact ?? '')
   const [quotedAt, setQuotedAt] = useState(initial?.quoted_at ?? todayISO())
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -27,9 +28,10 @@ export function QuoteForm({ eventId, currency, initial, onSubmit, onCancel }: Pr
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const value = parseAmount(amount)
+    // Sin precio = presupuesto pedido, a la espera de respuesta del proveedor.
+    const value = amount.trim() ? parseAmount(amount) : null
     if (!supplier.trim() || !item.trim()) return setError('Completá proveedor e ítem cotizado')
-    if (!Number.isFinite(value) || value < 0) return setError('El monto no es válido')
+    if (value != null && (!Number.isFinite(value) || value < 0)) return setError('El monto no es válido')
     setSaving(true)
     setError(null)
     try {
@@ -38,7 +40,8 @@ export function QuoteForm({ eventId, currency, initial, onSubmit, onCancel }: Pr
         category,
         supplier: supplier.trim(),
         item: item.trim(),
-        amount: Math.round(value * 100) / 100,
+        amount: value == null ? null : Math.round(value * 100) / 100,
+        contact: contact.trim() || null,
         quoted_at: quotedAt,
         notes: notes.trim() || null,
       })
@@ -67,7 +70,10 @@ export function QuoteForm({ eventId, currency, initial, onSubmit, onCancel }: Pr
           <input className="input" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Catering Andino" required />
         </Field>
         <Field label={`Precio cotizado (${currency})`}>
-          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="420.000" required />
+          <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Vacío = pedido, sin respuesta" />
+        </Field>
+        <Field label="Contacto" className="sm:col-span-2">
+          <input className="input" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="WhatsApp 388 471 3640, @instagram, email…" />
         </Field>
       </div>
       <Field label="Ítem / servicio cotizado">

@@ -119,8 +119,8 @@ export const localApi: Api = {
 
   async listQuotes(eventId) {
     const rows = load().quotes.filter((q) => q.event_id === eventId)
-    rows.sort((a, b) => a.category.localeCompare(b.category) || a.amount - b.amount)
-    return delay(rows)
+    rows.sort((a, b) => a.category.localeCompare(b.category) || (a.amount ?? Infinity) - (b.amount ?? Infinity))
+    return delay(rows.map((q) => ({ ...q, contact: q.contact ?? null })))
   },
   async createQuote(input) {
     requireOrganizer()
@@ -136,6 +136,7 @@ export const localApi: Api = {
     const q = find(db.quotes, id)
     if (patch.category && patch.category !== q.category) q.is_selected = false
     Object.assign(q, patch)
+    if (q.amount == null) q.is_selected = false
     save(db)
     return delay(q)
   },
@@ -152,6 +153,7 @@ export const localApi: Api = {
     requireOrganizer()
     const db = load()
     const q = find(db.quotes, id)
+    if (q.amount == null && !q.is_selected) throw new Error('Cargá el precio antes de elegir esta cotización')
     const next = !q.is_selected
     db.quotes.forEach((o) => {
       if (o.event_id === q.event_id && o.category === q.category) o.is_selected = false
@@ -249,6 +251,7 @@ function seed(): Db {
     supplier,
     item,
     amount,
+    contact: null,
     quoted_at,
     notes: null,
     is_selected,
