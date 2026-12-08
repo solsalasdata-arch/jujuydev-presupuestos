@@ -60,10 +60,11 @@ create table if not exists public.events (
 create table if not exists public.quotes (
   id          uuid primary key default gen_random_uuid(),
   event_id    uuid not null references public.events (id) on delete cascade,
-  category    text not null check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'otros')),
+  category    text not null check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'merch', 'otros')),
   supplier    text not null check (char_length(supplier) between 1 and 160),
   item        text not null check (char_length(item) between 1 and 240),
-  amount      numeric(14, 2) not null check (amount >= 0),
+  amount      numeric(14, 2) check (amount >= 0),   -- null = pedido, sin respuesta todavía
+  contact     text,                                  -- WhatsApp / teléfono / email del proveedor
   quoted_at   date not null default current_date,
   notes       text,
   is_selected boolean not null default false,
@@ -72,6 +73,14 @@ create table if not exists public.quotes (
 );
 
 create index if not exists quotes_event_idx on public.quotes (event_id);
+
+-- Migración para bases creadas con una versión anterior de este archivo:
+-- cotizaciones pendientes (sin precio), contacto y categoría "merch".
+alter table public.quotes add column if not exists contact text;
+alter table public.quotes alter column amount drop not null;
+alter table public.quotes drop constraint if exists quotes_category_check;
+alter table public.quotes add constraint quotes_category_check
+  check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'merch', 'otros'));
 -- Una sola cotización elegida por categoría y evento.
 create unique index if not exists quotes_one_selected_per_category
   on public.quotes (event_id, category) where is_selected;
@@ -84,7 +93,7 @@ create table if not exists public.expenses (
   event_id     uuid not null references public.events (id) on delete cascade,
   expense_date date not null default current_date,
   supplier     text not null check (char_length(supplier) between 1 and 160),
-  category     text not null check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'otros')),
+  category     text not null check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'merch', 'otros')),
   description  text,
   amount       numeric(14, 2) not null check (amount >= 0),
   receipt_path text,                 -- ruta dentro del bucket "boletas"
@@ -94,6 +103,10 @@ create table if not exists public.expenses (
 );
 
 create index if not exists expenses_event_idx on public.expenses (event_id, expense_date);
+
+alter table public.expenses drop constraint if exists expenses_category_check;
+alter table public.expenses add constraint expenses_category_check
+  check (category in ('coffee_break', 'almuerzo', 'logistica', 'premios', 'merch', 'otros'));
 
 -- ---------------------------------------------------------------------
 -- updated_at automático
@@ -143,6 +156,8 @@ begin
 
   if q.is_selected then
     update public.quotes set is_selected = false where id = q.id;
+  elsif q.amount is null then
+    raise exception 'Cargá el precio antes de elegir esta cotización';
   else
     update public.quotes set is_selected = false
       where event_id = q.event_id and category = q.category and is_selected;

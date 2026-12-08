@@ -18,7 +18,13 @@ pública de solo lectura para la comunidad y los sponsors.
 | · Gastos | `?tab=gastos` | Fecha, proveedor, categoría, monto, cotización asociada y foto de la boleta (se comprime en el navegador y se sube al bucket `boletas`). |
 | · Evento | `?tab=evento` | Datos del evento, sponsor, moneda (ARS/USD/USDC/SOL) y visibilidad pública. |
 
-Categorías: Coffee Break, Almuerzo, Logística, Premios, Otros.
+Categorías: Coffee Break, Almuerzo, Logística, Premios, Merch y diseño, Otros.
+
+**Presupuestos pendientes:** una cotización sin precio queda como *pedida* (pendiente de respuesta), con el
+contacto del proveedor (si es un teléfono, se muestra como link de WhatsApp). Sirve para llevar el seguimiento
+de a quién se le pidió presupuesto. No se puede elegir ni registrar como gasto hasta cargarle el precio.
+Si tu base se creó con una versión anterior, volvé a correr `schema.sql` (es idempotente e incluye la migración).
+Opcional: [`seed-grokbot.sql`](./seed-grokbot.sql) carga el meetup Grok Bot x UCASAL con los pedidos de presupuesto.
 
 ## Puesta en marcha
 

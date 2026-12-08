@@ -14,7 +14,7 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 }
 
 const toEvent = (r: EventItem): EventItem => ({ ...r, sponsor_budget: Number(r.sponsor_budget) })
-const toQuote = (r: Quote): Quote => ({ ...r, amount: Number(r.amount) })
+const toQuote = (r: Quote): Quote => ({ ...r, amount: r.amount == null ? null : Number(r.amount), contact: r.contact ?? null })
 const toExpense = (r: Expense): Expense => ({ ...r, amount: Number(r.amount) })
 
 async function currentSession(): Promise<Session | null> {
@@ -91,7 +91,7 @@ export const supabaseApi: Api = {
 
   async listQuotes(eventId) {
     const rows = check(
-      await client().from('quotes').select('*').eq('event_id', eventId).order('category').order('amount'),
+      await client().from('quotes').select('*').eq('event_id', eventId).order('category').order('amount', { nullsFirst: false }),
     )
     return (rows as Quote[]).map(toQuote)
   },

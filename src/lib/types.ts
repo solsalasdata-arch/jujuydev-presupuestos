@@ -1,4 +1,4 @@
-export type Category = 'coffee_break' | 'almuerzo' | 'logistica' | 'premios' | 'otros'
+export type Category = 'coffee_break' | 'almuerzo' | 'logistica' | 'premios' | 'merch' | 'otros'
 export type Currency = 'ARS' | 'USD' | 'USDC' | 'SOL'
 
 export interface EventItem {
@@ -21,7 +21,10 @@ export interface Quote {
   category: Category
   supplier: string
   item: string
-  amount: number
+  /** null = presupuesto pedido, todavía sin respuesta del proveedor. */
+  amount: number | null
+  /** WhatsApp, teléfono, email o perfil donde se pidió el presupuesto. */
+  contact: string | null
   quoted_at: string
   notes: string | null
   is_selected: boolean

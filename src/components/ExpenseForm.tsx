@@ -12,7 +12,7 @@ export interface ExpenseDraft {
   supplier?: string
   category?: Category
   description?: string
-  amount?: number
+  amount?: number | null
   quote_id?: string | null
 }
 
@@ -114,7 +114,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
             {categoryQuotes.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.is_selected ? '★ ' : ''}
-                {q.supplier} · {q.item} · {formatMoney(q.amount, currency)}
+                {q.supplier} · {q.item} · {q.amount == null ? 'pendiente' : formatMoney(q.amount, currency)}
               </option>
             ))}
           </select>

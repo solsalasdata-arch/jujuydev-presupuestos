@@ -40,7 +40,7 @@ export function computeSummary(event: EventItem, expenses: Expense[], quotes: Qu
   }
   let quotedSelected = 0
   for (const q of quotes) {
-    if (!q.is_selected) continue
+    if (!q.is_selected || q.amount == null) continue
     quotedSelected += q.amount
     ;(idx[q.category] ?? idx.otros).quoted += q.amount
   }

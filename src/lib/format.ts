@@ -33,3 +33,13 @@ export function percent(part: number, total: number): number {
   if (total <= 0) return 0
   return (part / total) * 100
 }
+
+/** Link de WhatsApp si el contacto parece un teléfono argentino (ej. "388 471 3640"). */
+export function whatsappLink(contact: string | null | undefined): string | null {
+  if (!contact || /@|https?:/i.test(contact)) return null
+  let digits = contact.replace(/\D/g, '')
+  if (digits.length < 10 || digits.length > 13) return null
+  if (digits.startsWith('0')) digits = digits.slice(1)
+  if (!digits.startsWith('54')) digits = `549${digits}`
+  return `https://wa.me/${digits}`
+}
