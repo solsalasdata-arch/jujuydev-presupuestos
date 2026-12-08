@@ -7,6 +7,7 @@ export interface CategorySummary {
   color: string
   spent: number
   quoted: number
+  planned: number
   count: number
 }
 
@@ -16,6 +17,7 @@ export interface EventSummary {
   remaining: number
   pctUsed: number
   quotedSelected: number
+  plannedTotal: number
   expenseCount: number
   byCategory: CategorySummary[]
 }
@@ -27,6 +29,7 @@ export function computeSummary(event: EventItem, expenses: Expense[], quotes: Qu
     color: c.color,
     spent: 0,
     quoted: 0,
+    planned: event.category_budgets?.[c.id] ?? 0,
     count: 0,
   }))
   const idx = Object.fromEntries(byCategory.map((c) => [c.category, c])) as Record<Category, CategorySummary>
@@ -52,6 +55,7 @@ export function computeSummary(event: EventItem, expenses: Expense[], quotes: Qu
     remaining: round2(budget - spent),
     pctUsed: budget > 0 ? (spent / budget) * 100 : 0,
     quotedSelected: round2(quotedSelected),
+    plannedTotal: round2(byCategory.reduce((s, c) => s + c.planned, 0)),
     expenseCount: expenses.length,
     byCategory: byCategory.map((c) => ({ ...c, spent: round2(c.spent), quoted: round2(c.quoted) })),
   }

@@ -10,6 +10,8 @@ export interface EventItem {
   end_date: string | null
   sponsor_name: string | null
   sponsor_budget: number
+  /** Monto planificado por rubro (opcional). */
+  category_budgets: Partial<Record<Category, number>>
   currency: Currency
   is_public: boolean
   created_at: string

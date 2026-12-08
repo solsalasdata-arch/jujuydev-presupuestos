@@ -97,6 +97,11 @@ export function QuotesTab({ event, eventId, currency, quotes, expenses, onChange
                       {g.label}
                     </h3>
                     <p className="text-xs text-slate-500">
+                      {event.category_budgets?.[g.id] ? (
+                        <>
+                          Planificado: <strong className="text-slate-700">{formatMoney(event.category_budgets[g.id]!, currency)}</strong> ·{' '}
+                        </>
+                      ) : null}
                       {selected ? (
                         <>
                           Elegida: <strong className="text-slate-700">{formatMoney(selected.amount ?? 0, currency)}</strong> · Gastado real:{' '}

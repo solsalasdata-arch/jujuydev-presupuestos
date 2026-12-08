@@ -6,6 +6,7 @@ import type { Currency } from '../lib/types'
 export function CategoryCharts({ summary, currency }: { summary: EventSummary; currency: Currency }) {
   const pieData = summary.byCategory.filter((c) => c.spent > 0)
   const hasQuotes = summary.byCategory.some((c) => c.quoted > 0)
+  const hasPlan = summary.plannedTotal > 0
   const money = (v: unknown) => formatMoney(Number(v), currency)
 
   return (
@@ -46,7 +47,7 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
         )}
       </div>
       <div className="card p-5 lg:col-span-3">
-        <h3 className="text-sm font-semibold text-slate-900">{hasQuotes ? 'Cotizado vs. gastado real' : 'Gasto por categoría'}</h3>
+        <h3 className="text-sm font-semibold text-slate-900">{hasPlan ? 'Planificado vs. cotizado vs. gastado' : hasQuotes ? 'Cotizado vs. gastado real' : 'Gasto por categoría'}</h3>
         <div className="mt-2 h-72">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={summary.byCategory} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
@@ -55,6 +56,7 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
               <YAxis tickFormatter={(v) => formatCompact(Number(v))} tick={{ fontSize: 12, fill: '#64748b' }} tickLine={false} axisLine={false} width={48} />
               <Tooltip formatter={money} cursor={{ fill: '#f1f5f9' }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
+              {hasPlan && <Bar dataKey="planned" name="Planificado" fill="#e2e8f0" stroke="#94a3b8" strokeDasharray="4 3" radius={[6, 6, 0, 0]} animationDuration={500} />}
               {hasQuotes && <Bar dataKey="quoted" name="Cotizado (elegido)" fill="#cbd5e1" radius={[6, 6, 0, 0]} animationDuration={500} />}
               <Bar dataKey="spent" name="Gastado" fill="#9945ff" radius={[6, 6, 0, 0]} animationDuration={500}>
                 {summary.byCategory.map((c) => (

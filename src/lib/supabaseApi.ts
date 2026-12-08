@@ -13,7 +13,11 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data
 }
 
-const toEvent = (r: EventItem): EventItem => ({ ...r, sponsor_budget: Number(r.sponsor_budget) })
+const toEvent = (r: EventItem): EventItem => ({
+  ...r,
+  sponsor_budget: Number(r.sponsor_budget),
+  category_budgets: Object.fromEntries(Object.entries(r.category_budgets ?? {}).map(([k, v]) => [k, Number(v)])),
+})
 const toQuote = (r: Quote): Quote => ({ ...r, amount: r.amount == null ? null : Number(r.amount), contact: r.contact ?? null })
 const toExpense = (r: Expense): Expense => ({ ...r, amount: Number(r.amount) })
 
