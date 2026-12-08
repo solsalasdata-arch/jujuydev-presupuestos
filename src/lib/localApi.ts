@@ -22,7 +22,21 @@ const uid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 60))
 
+/** Mueve los datos de la clave anterior a la nueva sin duplicarlos (para no exceder la cuota). */
+function migrateLegacy() {
+  if (localStorage.getItem(KEY) != null) return
+  const legacy = localStorage.getItem(LEGACY_KEY)
+  if (legacy == null) return
+  localStorage.removeItem(LEGACY_KEY)
+  try {
+    localStorage.setItem(KEY, legacy)
+  } catch {
+    localStorage.setItem(LEGACY_KEY, legacy) // misma cantidad de bytes que antes: vuelve a entrar
+  }
+}
+
 function load(): Db {
+  migrateLegacy()
   const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
   if (raw) {
     try {
