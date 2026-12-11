@@ -13,9 +13,9 @@ export function resolveAppConfig(env: Variables) {
   if (mode !== 'supabase') return { mode: 'error', message: 'VITE_KOUNT_MODE debe ser supabase o demo.' } as const
 
   const endpoint = parseUrl(url)
-  const validEndpoint = endpoint && ['http:', 'https:'].includes(endpoint.protocol) &&
+  const validEndpoint = endpoint && /^https?:\/\/[^/]/i.test(url) &&
     !endpoint.hostname.includes('xxxxxxxx') && !endpoint.username && !endpoint.password &&
-    !endpoint.search && !endpoint.hash && endpoint.pathname === '/'
+    !endpoint.search && !endpoint.hash
 
   if (!validEndpoint || !isPublicKey(key)) {
     return {

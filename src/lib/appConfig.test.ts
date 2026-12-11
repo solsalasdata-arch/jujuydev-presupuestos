@@ -16,4 +16,6 @@ it('acepta la configuración pública y rechaza claves privilegiadas o incomplet
   expect(resolveAppConfig({ ...base, VITE_SUPABASE_ANON_KEY: jwt('service_role') }).mode).toBe('error')
   expect(resolveAppConfig({ ...base, VITE_SUPABASE_ANON_KEY: 'sb_secret_example' }).mode).toBe('error')
   expect(resolveAppConfig({ ...base, VITE_SUPABASE_URL: 'not-a-url', VITE_SUPABASE_ANON_KEY: jwt('anon') }).mode).toBe('error')
+  expect(resolveAppConfig({ ...base, VITE_SUPABASE_URL: 'https:/example.supabase.co', VITE_SUPABASE_ANON_KEY: jwt('anon') }).mode).toBe('error')
+  expect(resolveAppConfig({ ...base, VITE_SUPABASE_URL: 'https://proxy.example.com/supabase', VITE_SUPABASE_ANON_KEY: jwt('anon') }).mode).toBe('supabase')
 })
