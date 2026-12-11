@@ -9,12 +9,13 @@ const CURRENCIES: Currency[] = ['ARS', 'USD', 'USDC', 'SOL']
 
 interface Props {
   initial?: EventItem | null
+  currencyLocked?: boolean
   submitLabel: string
   onSubmit(input: EventInput): Promise<void>
   onCancel?(): void
 }
 
-export function EventForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+export function EventForm({ initial, currencyLocked = false, submitLabel, onSubmit, onCancel }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [location, setLocation] = useState(initial?.location ?? '')
@@ -23,7 +24,7 @@ export function EventForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [sponsor, setSponsor] = useState(initial?.sponsor_name ?? '')
   const [budget, setBudget] = useState(initial ? String(initial.sponsor_budget).replace('.', ',') : '')
   const [currency, setCurrency] = useState<Currency>(initial?.currency ?? 'ARS')
-  const [isPublic, setIsPublic] = useState(initial?.is_public ?? true)
+  const [isPublic, setIsPublic] = useState(initial?.is_public ?? false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -44,7 +45,7 @@ export function EventForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
         end_date: endDate || null,
         sponsor_name: sponsor.trim() || null,
         sponsor_budget: Math.round(amount * 100) / 100,
-        currency,
+        currency: currencyLocked && initial ? initial.currency : currency,
         is_public: isPublic,
       })
     } catch (err) {
@@ -81,18 +82,24 @@ export function EventForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
           <input className="input" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="1.500.000" />
         </Field>
         <Field label="Moneda">
-          <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select
+            className="input"
+            value={currencyLocked && initial ? initial.currency : currency}
+            disabled={currencyLocked}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
+          {currencyLocked && <span className="text-xs text-slate-600">No se puede cambiar la moneda si hay cotizaciones o gastos.</span>}
         </Field>
       </div>
       <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
         <input type="checkbox" className="mt-0.5 h-4 w-4 accent-violet-600" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
         <span className="text-sm">
           <span className="font-medium text-slate-900">Publicar en modo transparencia</span>
-          <span className="block text-slate-500">Cualquiera con el link /evento/… puede ver el resumen, los gastos y las boletas.</span>
+          <span className="block text-slate-500">Cualquiera podrá ver el resumen, las cotizaciones y los gastos. Las boletas y notas internas no se publican.</span>
         </span>
       </label>
       <FormError message={error} />

@@ -4,19 +4,26 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api, errorMessage } from '../lib/api'
 import { formatDateRange, formatMoney } from '../lib/format'
-import type { EventItem } from '../lib/types'
+import type { PublicEvent } from '../lib/types'
 import { Empty, ErrorBox, Loading } from '../components/States'
 
 export function Home() {
   const { session } = useAuth()
-  const [events, setEvents] = useState<EventItem[] | null>(null)
+  const [events, setEvents] = useState<PublicEvent[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const visibleEvents = events?.filter((event) => event.is_public || session?.isOrganizer)
 
   useEffect(() => {
-    api
+    let active = true
+    api.public
       .listEvents()
-      .then(setEvents)
-      .catch((err) => setError(errorMessage(err)))
+      .then((items) => {
+        if (!active) return
+        setEvents(items)
+        setError(null)
+      })
+      .catch((err) => { if (active) setError(errorMessage(err)) })
+    return () => { active = false }
   }, [session])
 
   return (
@@ -27,14 +34,13 @@ export function Home() {
           Presupuestos <span className="text-sol-gradient">transparentes</span> para eventos tech
         </h1>
         <p className="mx-auto max-w-2xl text-slate-600">
-          Cada aporte de sponsors se rinde con cotizaciones, gastos reales y la foto de cada boleta. Elegí un evento para ver su
-          rendición de cuentas.
+          Cada aporte de sponsors se rinde con cotizaciones y gastos reales. Elegí un evento para ver su rendición de cuentas.
         </p>
       </section>
 
       {error && <ErrorBox message={error} />}
-      {!events && !error && <Loading />}
-      {events && events.length === 0 && (
+      {!visibleEvents && !error && <Loading />}
+      {visibleEvents?.length === 0 && (
         <Empty icon={<CalendarDays size={32} />} title="Todavía no hay eventos publicados">
           {session?.isOrganizer ? (
             <Link to="/organizador" className="text-violet-700 hover:underline">
@@ -45,9 +51,9 @@ export function Home() {
           )}
         </Empty>
       )}
-      {events && events.length > 0 && (
+      {visibleEvents && visibleEvents.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((ev) => (
+          {visibleEvents.map((ev) => (
             <Link key={ev.id} to={`/evento/${ev.id}`} className="card group flex flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-semibold text-slate-900 group-hover:text-violet-700">{ev.name}</h2>

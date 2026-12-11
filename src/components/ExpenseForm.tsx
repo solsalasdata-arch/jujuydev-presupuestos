@@ -1,9 +1,9 @@
 import { Camera, Loader2, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../lib/api'
+import { useReceiptFile } from '../hooks/useReceiptFile'
+import { errorMessage } from '../lib/api'
 import { CATEGORIES } from '../lib/categories'
 import { formatMoney, todayISO } from '../lib/format'
-import { isPdf } from '../lib/image'
 import type { Category, Currency, Expense, ExpenseInput, Quote, ReceiptChange } from '../lib/types'
 import { parseAmount } from '../lib/amount'
 import { Field, FormError } from './Field'
@@ -51,9 +51,10 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
   }, [file])
 
   const categoryQuotes = useMemo(() => quotes.filter((q) => q.category === category), [quotes, category])
-  const existingUrl = initial?.receipt_path && !removeExisting ? api.receiptUrl(initial.receipt_path) : null
-  const shownUrl = preview ?? existingUrl
-  const shownIsPdf = file ? file.type === 'application/pdf' : shownUrl ? isPdf(shownUrl) : false
+  const existingPath = !removeExisting ? initial?.receipt_path ?? null : null
+  const existing = useReceiptFile(existingPath)
+  const shownUrl = file ? preview : existing?.url
+  const shownIsPdf = file ? file.type === 'application/pdf' : existing?.pdf
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -123,15 +124,16 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
 
       <div>
         <span className="label">Foto de la boleta</span>
-        {shownUrl ? (
+        {file || existingPath ? (
           <div className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
             {shownIsPdf ? (
               <div className="flex h-24 w-20 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-500">PDF</div>
-            ) : (
+            ) : shownUrl ? (
               <img src={shownUrl} alt="Vista previa de la boleta" className="h-24 w-20 rounded-lg border border-slate-200 object-cover" />
-            )}
+            ) : null}
             <div className="flex-1 space-y-2 text-sm">
               <p className="text-slate-600">{file ? file.name : 'Boleta actual'}</p>
+              {existingPath && !shownUrl && <p className="text-slate-600">{existing ? 'No se pudo cargar la vista previa.' : 'Cargando boleta…'}</p>}
               <div className="flex flex-wrap gap-2">
                 <label className="btn-secondary cursor-pointer py-1.5">
                   <Camera size={15} /> Reemplazar

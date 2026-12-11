@@ -2,13 +2,13 @@ import { FileDown, FileSpreadsheet, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { exportCsv, exportPdf } from '../lib/export'
 import type { EventSummary } from '../lib/summary'
-import type { EventItem, Expense, Quote } from '../lib/types'
+import type { PublicEvent, PublicExpense, PublicQuote } from '../lib/types'
 
 interface Props {
-  event: EventItem
+  event: PublicEvent
   summary: EventSummary
-  expenses: Expense[]
-  quotes: Quote[]
+  expenses: PublicExpense[]
+  quotes: PublicQuote[]
 }
 
 export function ExportButtons({ event, summary, expenses, quotes }: Props) {

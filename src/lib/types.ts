@@ -41,6 +41,13 @@ export interface Expense {
   created_at: string
 }
 
+export type PublicEvent = Pick<
+  EventItem,
+  'id' | 'name' | 'description' | 'location' | 'start_date' | 'end_date' | 'sponsor_name' | 'sponsor_budget' | 'currency' | 'is_public'
+>
+export type PublicQuote = Pick<Quote, 'id' | 'event_id' | 'category' | 'supplier' | 'item' | 'amount' | 'quoted_at' | 'is_selected'>
+export type PublicExpense = Pick<Expense, 'id' | 'event_id' | 'expense_date' | 'supplier' | 'category' | 'description' | 'amount'>
+
 export type EventInput = Omit<EventItem, 'id' | 'created_at'>
 export type QuoteInput = Omit<Quote, 'id' | 'created_at' | 'is_selected'>
 export type ExpenseInput = Omit<Expense, 'id' | 'created_at' | 'receipt_path'>

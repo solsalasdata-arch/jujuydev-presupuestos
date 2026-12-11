@@ -1,7 +1,7 @@
 import type { Api, Session } from './api'
 import { compressImage } from './image'
 import { RECEIPTS_BUCKET, supabase } from './supabase'
-import type { EventItem, Expense, Quote, ReceiptChange } from './types'
+import type { EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
 
 function client() {
   if (!supabase) throw new Error('Supabase no está configurado')
@@ -13,9 +13,9 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data
 }
 
-const toEvent = (r: EventItem): EventItem => ({ ...r, sponsor_budget: Number(r.sponsor_budget) })
-const toQuote = (r: Quote): Quote => ({ ...r, amount: Number(r.amount) })
-const toExpense = (r: Expense): Expense => ({ ...r, amount: Number(r.amount) })
+const toEvent = <T extends PublicEvent>(r: T): T => ({ ...r, sponsor_budget: Number(r.sponsor_budget) })
+const toQuote = <T extends PublicQuote>(r: T): T => ({ ...r, amount: Number(r.amount) })
+const toExpense = <T extends PublicExpense>(r: T): T => ({ ...r, amount: Number(r.amount) })
 
 async function currentSession(): Promise<Session | null> {
   const sb = client()
@@ -31,7 +31,7 @@ async function uploadReceipt(eventId: string, file: File): Promise<string> {
   const path = `${eventId}/${crypto.randomUUID()}.${ext}`
   const { error } = await client().storage.from(RECEIPTS_BUCKET).upload(path, prepared, {
     contentType: prepared.type || undefined,
-    cacheControl: '31536000',
+    cacheControl: '0',
     upsert: false,
   })
   if (error) throw new Error(`No se pudo subir la boleta: ${error.message}`)
@@ -51,6 +51,26 @@ async function applyReceipt(eventId: string, previous: string | null, change?: R
 
 export const supabaseApi: Api = {
   mode: 'supabase',
+  public: {
+    async listEvents() {
+      const rows = check(await client().from('published_events').select('*').order('start_date', { ascending: false, nullsFirst: false }))
+      return (rows as PublicEvent[]).map(toEvent)
+    },
+    async getEvent(id) {
+      const row = check(await client().from('published_events').select('*').eq('id', id).maybeSingle())
+      return row ? toEvent(row as PublicEvent) : null
+    },
+    async listQuotes(eventId) {
+      const rows = check(await client().from('published_quotes').select('*').eq('event_id', eventId).order('category').order('amount'))
+      return (rows as PublicQuote[]).map(toQuote)
+    },
+    async listExpenses(eventId) {
+      const rows = check(
+        await client().from('published_expenses').select('*').eq('event_id', eventId).order('expense_date', { ascending: false }).order('id'),
+      )
+      return (rows as PublicExpense[]).map(toExpense)
+    },
+  },
 
   getSession: currentSession,
   async signIn(email, password) {
@@ -152,8 +172,9 @@ export const supabaseApi: Api = {
     check(await sb.from('expenses').delete().eq('id', id))
     await removeReceipt(current.receipt_path)
   },
-  receiptUrl(path) {
-    if (/^(https?:|data:)/.test(path)) return path
-    return client().storage.from(RECEIPTS_BUCKET).getPublicUrl(path).data.publicUrl
+  async downloadReceipt(path) {
+    const file = check(await client().storage.from(RECEIPTS_BUCKET).download(path))
+    if (!file) throw new Error('No se encontró la boleta')
+    return file
   },
 }

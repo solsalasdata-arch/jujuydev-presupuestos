@@ -1,8 +1,7 @@
-import { api } from './api'
 import { categoryLabel } from './categories'
 import { formatDate, formatDateRange, formatMoney } from './format'
 import type { EventSummary } from './summary'
-import type { EventItem, Expense, Quote } from './types'
+import type { PublicEvent, PublicExpense, PublicQuote } from './types'
 
 function slug(s: string) {
   return s
@@ -24,9 +23,7 @@ function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const publicReceipt = (x: Expense) => (x.receipt_path && !x.receipt_path.startsWith('data:') ? api.receiptUrl(x.receipt_path) : '')
-
-export function exportCsv(event: EventItem, summary: EventSummary, expenses: Expense[], quotes: Quote[]) {
+export function buildCsv(event: PublicEvent, summary: EventSummary, expenses: PublicExpense[], quotes: PublicQuote[]) {
   const esc = (v: string | number | null | undefined) => {
     const s = v == null ? '' : String(v)
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
@@ -46,18 +43,17 @@ export function exportCsv(event: EventItem, summary: EventSummary, expenses: Exp
     ...summary.byCategory.map((c) => [c.label, num(c.quoted), num(c.spent), c.count]),
     [],
     ['GASTOS'],
-    ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto', 'Boleta'],
+    ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto'],
     ...expenses.map((x) => [
       formatDate(x.expense_date),
       x.supplier,
       categoryLabel(x.category),
       x.description ?? '',
       num(x.amount),
-      publicReceipt(x) || (x.receipt_path ? 'Sí' : 'No'),
     ]),
     [],
     ['COTIZACIONES'],
-    ['Fecha', 'Categoría', 'Proveedor', 'Ítem', 'Monto', 'Elegida', 'Notas'],
+    ['Fecha', 'Categoría', 'Proveedor', 'Ítem', 'Monto', 'Elegida'],
     ...quotes.map((q) => [
       formatDate(q.quoted_at),
       categoryLabel(q.category),
@@ -65,15 +61,18 @@ export function exportCsv(event: EventItem, summary: EventSummary, expenses: Exp
       q.item,
       num(q.amount),
       q.is_selected ? 'Sí' : 'No',
-      q.notes ?? '',
     ]),
   ]
   // Separador ";" y BOM para que Excel en español lo abra correctamente.
-  const csv = '\ufeff' + lines.map((l) => l.map(esc).join(';')).join('\r\n')
+  return '\ufeff' + lines.map((l) => l.map(esc).join(';')).join('\r\n')
+}
+
+export function exportCsv(event: PublicEvent, summary: EventSummary, expenses: PublicExpense[], quotes: PublicQuote[]) {
+  const csv = buildCsv(event, summary, expenses, quotes)
   download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${slug(event.name)}-presupuesto.csv`)
 }
 
-export async function exportPdf(event: EventItem, summary: EventSummary, expenses: Expense[], quotes: Quote[]) {
+export async function exportPdf(event: PublicEvent, summary: EventSummary, expenses: PublicExpense[], quotes: PublicQuote[]) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const money = (n: number) => formatMoney(n, event.currency)
@@ -130,25 +129,18 @@ export async function exportPdf(event: EventItem, summary: EventSummary, expense
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
   doc.text('Detalle de gastos', 40, lastY() + 30)
-  const receiptLinks = expenses.map(publicReceipt)
   autoTable(doc, {
     startY: lastY() + 40,
-    head: [['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto', 'Boleta']],
-    body: expenses.map((x, i) => [
+    head: [['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto']],
+    body: expenses.map((x) => [
       formatDate(x.expense_date),
       x.supplier,
       categoryLabel(x.category),
       x.description ?? '',
       money(x.amount),
-      receiptLinks[i] ? 'Ver foto' : x.receipt_path ? 'Adjunta' : '—',
     ]),
     headStyles: { fillColor: [153, 69, 255] },
-    columnStyles: { 4: { halign: 'right' }, 5: { textColor: [124, 58, 237] } },
-    didDrawCell: (data) => {
-      if (data.section === 'body' && data.column.index === 5 && receiptLinks[data.row.index]) {
-        doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: receiptLinks[data.row.index] })
-      }
-    },
+    columnStyles: { 4: { halign: 'right' } },
   })
 
   if (quotes.length) {

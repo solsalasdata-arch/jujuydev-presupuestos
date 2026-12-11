@@ -1,7 +1,7 @@
 import type { Api, Session } from './api'
 import { categoryLabel } from './categories'
 import { compressImage, fileToDataUrl } from './image'
-import type { Category, EventItem, Expense, Quote, ReceiptChange } from './types'
+import type { Category, EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
 
 /** Implementación "modo demo": guarda todo en localStorage (sin Supabase). */
 
@@ -42,8 +42,12 @@ function save(db: Db) {
   }
 }
 
+function isOrganizer() {
+  return sessionStorage.getItem(SESSION_KEY) === '1'
+}
+
 function requireOrganizer() {
-  if (sessionStorage.getItem(SESSION_KEY) !== '1') throw new Error('Necesitás ingresar como organizador')
+  if (!isOrganizer()) throw new Error('Necesitás ingresar como organizador')
 }
 
 async function receiptData(change?: ReceiptChange): Promise<string | null | undefined> {
@@ -61,11 +65,48 @@ function find<T extends { id: string }>(rows: T[], id: string): T {
   return row
 }
 
+const visible = (event: EventItem) => event.is_public || isOrganizer()
+
+function toPublicEvent({ id, name, description, location, start_date, end_date, sponsor_name, sponsor_budget, currency, is_public }: EventItem): PublicEvent {
+  return { id, name, description, location, start_date, end_date, sponsor_name, sponsor_budget, currency, is_public }
+}
+
+function toPublicQuote({ id, event_id, category, supplier, item, amount, quoted_at, is_selected }: Quote): PublicQuote {
+  return { id, event_id, category, supplier, item, amount, quoted_at, is_selected }
+}
+
+function toPublicExpense({ id, event_id, expense_date, supplier, category, description, amount }: Expense): PublicExpense {
+  return { id, event_id, expense_date, supplier, category, description, amount }
+}
+
+const sortEvents = (a: EventItem, b: EventItem) => (b.start_date ?? '').localeCompare(a.start_date ?? '')
+const sortQuotes = (a: Quote, b: Quote) => a.category.localeCompare(b.category) || a.amount - b.amount
+const sortExpenses = (a: Expense, b: Expense) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at)
+
 export const localApi: Api = {
   mode: 'demo',
+  public: {
+    async listEvents() {
+      return delay(load().events.filter(visible).sort(sortEvents).map(toPublicEvent))
+    },
+    async getEvent(id) {
+      const event = load().events.find((e) => e.id === id && visible(e))
+      return delay(event ? toPublicEvent(event) : null)
+    },
+    async listQuotes(eventId) {
+      const db = load()
+      if (!db.events.some((e) => e.id === eventId && visible(e))) return delay([])
+      return delay(db.quotes.filter((q) => q.event_id === eventId).sort(sortQuotes).map(toPublicQuote))
+    },
+    async listExpenses(eventId) {
+      const db = load()
+      if (!db.events.some((e) => e.id === eventId && visible(e))) return delay([])
+      return delay(db.expenses.filter((x) => x.event_id === eventId).sort(sortExpenses).map(toPublicExpense))
+    },
+  },
 
   async getSession() {
-    return sessionStorage.getItem(SESSION_KEY) === '1' ? { email: null, isOrganizer: true } : null
+    return isOrganizer() ? { email: null, isOrganizer: true } : null
   },
   async signIn(_email, password) {
     if (password !== DEMO_KEY) throw new Error('Clave de organizador incorrecta')
@@ -83,14 +124,12 @@ export const localApi: Api = {
   },
 
   async listEvents() {
-    const isOrg = sessionStorage.getItem(SESSION_KEY) === '1'
-    const rows = load().events.filter((e) => isOrg || e.is_public)
-    rows.sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? ''))
-    return delay(rows)
+    requireOrganizer()
+    return delay(load().events.sort(sortEvents))
   },
   async getEvent(id) {
-    const isOrg = sessionStorage.getItem(SESSION_KEY) === '1'
-    const ev = load().events.find((e) => e.id === id && (isOrg || e.is_public))
+    requireOrganizer()
+    const ev = load().events.find((e) => e.id === id)
     return delay(ev ?? null)
   },
   async createEvent(input) {
@@ -104,7 +143,14 @@ export const localApi: Api = {
   async updateEvent(id, patch) {
     requireOrganizer()
     const db = load()
-    const ev = Object.assign(find(db.events, id), patch)
+    const ev = find(db.events, id)
+    if (
+      patch.currency && patch.currency !== ev.currency &&
+      (db.quotes.some((q) => q.event_id === id) || db.expenses.some((x) => x.event_id === id))
+    ) {
+      throw new Error('No se puede cambiar la moneda si hay cotizaciones o gastos.')
+    }
+    Object.assign(ev, patch)
     save(db)
     return delay(ev)
   },
@@ -118,9 +164,8 @@ export const localApi: Api = {
   },
 
   async listQuotes(eventId) {
-    const rows = load().quotes.filter((q) => q.event_id === eventId)
-    rows.sort((a, b) => a.category.localeCompare(b.category) || a.amount - b.amount)
-    return delay(rows)
+    requireOrganizer()
+    return delay(load().quotes.filter((q) => q.event_id === eventId).sort(sortQuotes))
   },
   async createQuote(input) {
     requireOrganizer()
@@ -161,9 +206,8 @@ export const localApi: Api = {
   },
 
   async listExpenses(eventId) {
-    const rows = load().expenses.filter((x) => x.event_id === eventId)
-    rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at))
-    return delay(rows)
+    requireOrganizer()
+    return delay(load().expenses.filter((x) => x.event_id === eventId).sort(sortExpenses))
   },
   async createExpense(input, receipt) {
     requireOrganizer()
@@ -189,8 +233,10 @@ export const localApi: Api = {
     db.expenses = db.expenses.filter((x) => x.id !== id)
     save(db)
   },
-  receiptUrl(path) {
-    return path
+  async downloadReceipt(path) {
+    requireOrganizer()
+    if (!path.startsWith('data:')) throw new Error('No se encontró la boleta')
+    return (await fetch(path)).blob()
   },
 }
 

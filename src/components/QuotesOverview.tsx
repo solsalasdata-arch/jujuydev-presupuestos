@@ -1,10 +1,10 @@
 import { BadgeCheck } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 import { formatDate, formatMoney } from '../lib/format'
-import type { Currency, Quote } from '../lib/types'
+import type { Currency, PublicQuote } from '../lib/types'
 
 /** Vista de solo lectura: cotizaciones consultadas por categoría. */
-export function QuotesOverview({ quotes, currency }: { quotes: Quote[]; currency: Currency }) {
+export function QuotesOverview({ quotes, currency }: { quotes: PublicQuote[]; currency: Currency }) {
   const groups = CATEGORIES.map((c) => ({ ...c, quotes: quotes.filter((q) => q.category === c.id) })).filter((g) => g.quotes.length)
   if (!groups.length) return null
   return (

@@ -1,9 +1,9 @@
 import { CalendarDays, Handshake, MapPin } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatDateRange } from '../lib/format'
-import type { EventItem } from '../lib/types'
+import type { PublicEvent } from '../lib/types'
 
-export function EventHeader({ event, actions, eyebrow }: { event: EventItem; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function EventHeader({ event, actions, eyebrow }: { event: PublicEvent; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-slate-900 p-6 text-white sm:p-8">
       <div className="bg-sol-gradient pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full opacity-30 blur-3xl" />
