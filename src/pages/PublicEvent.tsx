@@ -6,25 +6,23 @@ import { EventHeader } from '../components/EventHeader'
 import { ExpensesTable } from '../components/ExpensesTable'
 import { ExportButtons } from '../components/ExportButtons'
 import { QuotesOverview } from '../components/QuotesOverview'
-import { ReceiptModal } from '../components/ReceiptModal'
 import { ErrorBox, Loading } from '../components/States'
 import { SummaryCards } from '../components/SummaryCards'
 import { useAuth } from '../context/AuthContext'
 import { useEventData } from '../hooks/useEventData'
+import { api } from '../lib/api'
 import { computeSummary } from '../lib/summary'
-import type { Expense } from '../lib/types'
 
 export function PublicEvent() {
   const { id } = useParams()
   const { session } = useAuth()
-  const { event, quotes, expenses, loading, error } = useEventData(id)
-  const [viewing, setViewing] = useState<Expense | null>(null)
+  const { event, quotes, expenses, loading, error } = useEventData(id, api.public, session?.isOrganizer)
   const [copied, setCopied] = useState(false)
   const summary = useMemo(() => (event ? computeSummary(event, expenses, quotes) : null), [event, expenses, quotes])
 
   if (loading) return <Loading />
   if (error) return <ErrorBox message={error} />
-  if (!event || !summary)
+  if (!event || event.id !== id || (!event.is_public && !session?.isOrganizer) || !summary)
     return (
       <div className="card mx-auto max-w-md space-y-3 p-8 text-center">
         <Lock className="mx-auto text-slate-400" size={32} />
@@ -69,7 +67,6 @@ export function PublicEvent() {
           Este evento es privado: solo vos lo ves porque ingresaste como organizador.
         </p>
       )}
-
       <SummaryCards summary={summary} currency={event.currency} />
       <CategoryCharts summary={summary} currency={event.currency} />
 
@@ -77,11 +74,10 @@ export function PublicEvent() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Detalle de gastos</h2>
-            <p className="text-sm text-slate-500">Tocá el ícono de boleta para ver el comprobante original.</p>
           </div>
           <ExportButtons event={event} summary={summary} expenses={expenses} quotes={quotes} />
         </div>
-        <ExpensesTable expenses={expenses} currency={event.currency} onViewReceipt={setViewing} />
+        <ExpensesTable expenses={expenses} currency={event.currency} />
       </section>
 
       {quotes.length > 0 && (
@@ -94,7 +90,6 @@ export function PublicEvent() {
         </section>
       )}
 
-      <ReceiptModal expense={viewing} currency={event.currency} onClose={() => setViewing(null)} />
     </div>
   )
 }

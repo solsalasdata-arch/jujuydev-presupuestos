@@ -1,5 +1,5 @@
 import { CATEGORIES } from './categories'
-import type { Category, EventItem, Expense, Quote } from './types'
+import type { Category, PublicEvent, PublicExpense, PublicQuote } from './types'
 
 export interface CategorySummary {
   category: Category
@@ -20,7 +20,7 @@ export interface EventSummary {
   byCategory: CategorySummary[]
 }
 
-export function computeSummary(event: EventItem, expenses: Expense[], quotes: Quote[] = []): EventSummary {
+export function computeSummary(event: PublicEvent, expenses: PublicExpense[], quotes: PublicQuote[] = []): EventSummary {
   const byCategory = CATEGORIES.map<CategorySummary>((c) => ({
     category: c.id,
     label: c.label,

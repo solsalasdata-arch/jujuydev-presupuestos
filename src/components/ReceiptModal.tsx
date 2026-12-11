@@ -1,13 +1,13 @@
 import { ExternalLink, FileText } from 'lucide-react'
-import { api } from '../lib/api'
+import { useReceiptFile } from '../hooks/useReceiptFile'
 import { formatDate, formatMoney } from '../lib/format'
-import { isPdf } from '../lib/image'
 import type { Currency, Expense } from '../lib/types'
 import { CategoryBadge } from './CategoryBadge'
 import { Modal } from './Modal'
 
 export function ReceiptModal({ expense, currency, onClose }: { expense: Expense | null; currency: Currency; onClose(): void }) {
-  const url = expense?.receipt_path ? api.receiptUrl(expense.receipt_path) : null
+  const receipt = useReceiptFile(expense?.receipt_path ?? null)
+  const url = receipt?.url
   return (
     <Modal open={Boolean(expense)} onClose={onClose} title="Boleta del gasto" size="lg">
       {expense && (
@@ -29,9 +29,9 @@ export function ReceiptModal({ expense, currency, onClose }: { expense: Expense 
           </dl>
           {!url ? (
             <p className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">
-              Este gasto no tiene boleta adjunta.
+              {expense.receipt_path ? (receipt ? 'No se pudo cargar la boleta.' : 'Cargando boleta…') : 'Este gasto no tiene boleta adjunta.'}
             </p>
-          ) : isPdf(url) ? (
+          ) : receipt.pdf ? (
             <a href={url} target="_blank" rel="noreferrer" className="btn-secondary w-full">
               <FileText size={16} /> Abrir comprobante PDF
             </a>
@@ -40,11 +40,9 @@ export function ReceiptModal({ expense, currency, onClose }: { expense: Expense 
               <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                 <img src={url} alt={`Boleta de ${expense.supplier}`} className="mx-auto max-h-[60vh] w-auto object-contain" />
               </a>
-              {!url.startsWith('data:') && (
-                <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-violet-700 hover:underline">
-                  <ExternalLink size={12} /> Abrir en tamaño completo
-                </a>
-              )}
+              <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-violet-700 hover:underline">
+                <ExternalLink size={12} /> Abrir en tamaño completo
+              </a>
             </div>
           )}
         </div>

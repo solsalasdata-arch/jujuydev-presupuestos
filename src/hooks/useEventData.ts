@@ -1,33 +1,41 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, errorMessage } from '../lib/api'
-import type { EventItem, Expense, Quote } from '../lib/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorMessage, type EventReader } from '../lib/api'
+import type { PublicEvent, PublicExpense, PublicQuote } from '../lib/types'
 
-export function useEventData(eventId: string | undefined) {
-  const [event, setEvent] = useState<EventItem | null>(null)
-  const [quotes, setQuotes] = useState<Quote[]>([])
-  const [expenses, setExpenses] = useState<Expense[]>([])
+export function useEventData<E extends PublicEvent, Q extends PublicQuote, X extends PublicExpense>(
+  eventId: string | undefined,
+  reader: EventReader<E, Q, X>,
+  isOrganizer = false,
+) {
+  const [event, setEvent] = useState<E | null>(null)
+  const [quotes, setQuotes] = useState<Q[]>([])
+  const [expenses, setExpenses] = useState<X[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const requestId = useRef(0)
 
   const reload = useCallback(async () => {
     if (!eventId) return
+    const request = ++requestId.current
     try {
-      const [ev, qs, xs] = await Promise.all([api.getEvent(eventId), api.listQuotes(eventId), api.listExpenses(eventId)])
+      const [ev, qs, xs] = await Promise.all([reader.getEvent(eventId), reader.listQuotes(eventId), reader.listExpenses(eventId)])
+      if (request !== requestId.current) return
       setEvent(ev)
       setQuotes(qs)
       setExpenses(xs)
       setError(null)
     } catch (err) {
-      setError(errorMessage(err))
+      if (request === requestId.current) setError(errorMessage(err))
     } finally {
-      setLoading(false)
+      if (request === requestId.current) setLoading(false)
     }
-  }, [eventId])
+  }, [eventId, reader])
 
   useEffect(() => {
     setLoading(true)
     void reload()
-  }, [reload])
+    return () => { requestId.current += 1 }
+  }, [reload, isOrganizer])
 
   return { event, quotes, expenses, loading, error, reload, setEvent }
 }

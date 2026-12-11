@@ -1,10 +1,10 @@
 -- =====================================================================
 --  JujuyDev · Presupuestos transparentes — schema.sql
---  Pegar completo en Supabase → SQL Editor → Run. Es idempotente.
+--  Para una base nueva: ejecutar este esquema y luego migrations/ en orden.
 --
 --  Modelo de permisos:
---    · anon (público)  → solo lectura de eventos con is_public = true,
---                        sus cotizaciones, gastos y fotos de boletas.
+--    · anon (público)  → vistas de eventos publicados, cotizaciones y gastos
+--                        sin notas internas ni comprobantes (migración 001).
 --    · organizadores   → usuarios de Supabase Auth listados en
 --                        public.organizers: lectura/escritura total.
 --  Para habilitar un organizador (después de crearlo en Auth → Users):
@@ -47,7 +47,7 @@ create table if not exists public.events (
   sponsor_name   text,
   sponsor_budget numeric(14, 2) not null default 0 check (sponsor_budget >= 0),
   currency       text not null default 'ARS' check (currency in ('ARS', 'USD', 'USDC', 'SOL')),
-  is_public      boolean not null default true,
+  is_public      boolean not null default false,
   created_by     uuid references auth.users (id) on delete set null default auth.uid(),
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
@@ -184,9 +184,6 @@ create policy organizers_self_read on public.organizers
 
 -- Eventos
 drop policy if exists events_read on public.events;
-create policy events_read on public.events
-  for select to anon, authenticated
-  using (is_public or public.is_organizer());
 
 drop policy if exists events_write on public.events;
 create policy events_write on public.events
@@ -196,10 +193,6 @@ create policy events_write on public.events
 
 -- Cotizaciones
 drop policy if exists quotes_read on public.quotes;
-create policy quotes_read on public.quotes
-  for select to anon, authenticated
-  using (exists (select 1 from public.events e
-                 where e.id = quotes.event_id and (e.is_public or public.is_organizer())));
 
 drop policy if exists quotes_write on public.quotes;
 create policy quotes_write on public.quotes
@@ -209,10 +202,6 @@ create policy quotes_write on public.quotes
 
 -- Gastos
 drop policy if exists expenses_read on public.expenses;
-create policy expenses_read on public.expenses
-  for select to anon, authenticated
-  using (exists (select 1 from public.events e
-                 where e.id = expenses.event_id and (e.is_public or public.is_organizer())));
 
 drop policy if exists expenses_write on public.expenses;
 create policy expenses_write on public.expenses
@@ -220,15 +209,15 @@ create policy expenses_write on public.expenses
   using (public.is_organizer())
   with check (public.is_organizer());
 
-grant select on public.events, public.quotes, public.expenses, public.event_summary to anon, authenticated;
+grant select on public.events, public.quotes, public.expenses, public.event_summary to authenticated;
 grant insert, update, delete on public.events, public.quotes, public.expenses to authenticated;
 grant select on public.organizers to authenticated;
 
 -- ---------------------------------------------------------------------
--- Storage: bucket público "boletas" (fotos de comprobantes)
+-- Storage: bucket privado "boletas" (fotos de comprobantes)
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('boletas', 'boletas', true, 10485760,
+values ('boletas', 'boletas', false, 10485760,
         array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'])
 on conflict (id) do update
   set public = excluded.public,
@@ -236,9 +225,6 @@ on conflict (id) do update
       allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists boletas_public_read on storage.objects;
-create policy boletas_public_read on storage.objects
-  for select to anon, authenticated
-  using (bucket_id = 'boletas');
 
 drop policy if exists boletas_organizer_insert on storage.objects;
 create policy boletas_organizer_insert on storage.objects

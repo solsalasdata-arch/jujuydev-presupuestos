@@ -31,13 +31,13 @@ export function ExpensesTab({ eventId, currency, expenses, quotes, draft, onDraf
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-600">Registrá cada gasto real con su boleta: la foto queda visible en la vista pública.</p>
+        <p className="text-sm text-slate-600">Registrá cada gasto real con su boleta. Solo los organizadores pueden ver los comprobantes.</p>
         <button type="button" className="btn-primary shrink-0" onClick={() => setEditing('new')}>
           <Plus size={16} /> Cargar gasto
         </button>
       </div>
       {error && <ErrorBox message={error} />}
-      <ExpensesTable
+      <ExpensesTable<Expense>
         expenses={expenses}
         currency={currency}
         onViewReceipt={setViewing}
@@ -71,7 +71,7 @@ export function ExpensesTab({ eventId, currency, expenses, quotes, draft, onDraf
           />
         )}
       </Modal>
-      <ReceiptModal expense={viewing} currency={currency} onClose={() => setViewing(null)} />
+      <ReceiptModal key={viewing?.id} expense={viewing} currency={currency} onClose={() => setViewing(null)} />
     </div>
   )
 }

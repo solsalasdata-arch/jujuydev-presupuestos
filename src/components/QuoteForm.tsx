@@ -73,7 +73,7 @@ export function QuoteForm({ eventId, currency, initial, onSubmit, onCancel }: Pr
       <Field label="Ítem / servicio cotizado">
         <input className="input" value={item} onChange={(e) => setItem(e.target.value)} placeholder="Almuerzo 60 viandas x 2 días" required />
       </Field>
-      <Field label="Notas">
+      <Field label="Notas internas">
         <textarea className="input min-h-16" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Incluye bebidas, entrega 12:30 hs…" />
       </Field>
       <FormError message={error} />

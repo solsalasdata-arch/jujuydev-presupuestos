@@ -2,18 +2,20 @@ import { ImageIcon, Pencil, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CATEGORIES } from '../lib/categories'
 import { formatDate, formatMoney } from '../lib/format'
-import type { Category, Currency, Expense } from '../lib/types'
+import type { Category, Currency, Expense, PublicExpense } from '../lib/types'
 import { CategoryBadge } from './CategoryBadge'
 
-interface Props {
-  expenses: Expense[]
+interface Props<T> {
+  expenses: T[]
   currency: Currency
-  onViewReceipt(e: Expense): void
-  onEdit?(e: Expense): void
-  onDelete?(e: Expense): void
+  onViewReceipt?(e: T): void
+  onEdit?(e: T): void
+  onDelete?(e: T): void
 }
 
-export function ExpensesTable({ expenses, currency, onViewReceipt, onEdit, onDelete }: Props) {
+export function ExpensesTable<T extends PublicExpense & Partial<Pick<Expense, 'receipt_path'>>>({
+  expenses, currency, onViewReceipt, onEdit, onDelete,
+}: Props<T>) {
   const [category, setCategory] = useState<Category | 'all'>('all')
   const [query, setQuery] = useState('')
 
@@ -27,6 +29,7 @@ export function ExpensesTable({ expenses, currency, onViewReceipt, onEdit, onDel
   }, [expenses, category, query])
   const total = rows.reduce((s, e) => s + e.amount, 0)
   const editable = Boolean(onEdit || onDelete)
+  const extraColumns = Number(editable) + Number(Boolean(onViewReceipt))
 
   return (
     <div className="card overflow-hidden">
@@ -55,14 +58,14 @@ export function ExpensesTable({ expenses, currency, onViewReceipt, onEdit, onDel
               <th className="px-4 py-3 font-medium">Categoría</th>
               <th className="px-4 py-3 font-medium">Detalle</th>
               <th className="px-4 py-3 text-right font-medium">Monto</th>
-              <th className="px-4 py-3 text-center font-medium">Boleta</th>
+              {onViewReceipt && <th className="px-4 py-3 text-center font-medium">Boleta</th>}
               {editable && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={editable ? 7 : 6} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={5 + extraColumns} className="px-4 py-10 text-center text-slate-500">
                   No hay gastos para mostrar.
                 </td>
               </tr>
@@ -76,15 +79,17 @@ export function ExpensesTable({ expenses, currency, onViewReceipt, onEdit, onDel
                 </td>
                 <td className="max-w-xs px-4 py-3 text-slate-600">{e.description || '—'}</td>
                 <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-slate-900">{formatMoney(e.amount, currency)}</td>
-                <td className="px-4 py-3 text-center">
-                  {e.receipt_path ? (
-                    <button type="button" className="btn-icon text-violet-600" onClick={() => onViewReceipt(e)} title="Ver boleta">
-                      <ImageIcon size={17} />
-                    </button>
-                  ) : (
-                    <span className="text-xs text-slate-400">Sin boleta</span>
-                  )}
-                </td>
+                {onViewReceipt && (
+                  <td className="px-4 py-3 text-center">
+                    {e.receipt_path ? (
+                      <button type="button" className="btn-icon text-violet-600" onClick={() => onViewReceipt(e)} title="Ver boleta">
+                        <ImageIcon size={17} />
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">Sin boleta</span>
+                    )}
+                  </td>
+                )}
                 {editable && (
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
@@ -112,7 +117,7 @@ export function ExpensesTable({ expenses, currency, onViewReceipt, onEdit, onDel
                   {category !== 'all' || query ? ' (filtrados)' : ''}
                 </td>
                 <td className="px-4 py-3 text-right font-bold whitespace-nowrap text-slate-900">{formatMoney(total, currency)}</td>
-                <td colSpan={editable ? 2 : 1} />
+                {extraColumns > 0 && <td colSpan={extraColumns} />}
               </tr>
             </tfoot>
           )}

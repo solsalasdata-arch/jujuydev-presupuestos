@@ -28,7 +28,7 @@ export function OrganizerEvent() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'resumen') as TabId
   const setTab = (t: TabId) => setParams(t === 'resumen' ? {} : { tab: t }, { replace: true })
-  const { event, quotes, expenses, loading, error, reload, setEvent } = useEventData(id)
+  const { event, quotes, expenses, loading, error, reload, setEvent } = useEventData(id, api)
   const [draft, setDraft] = useState<ExpenseDraft | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const summary = useMemo(() => (event ? computeSummary(event, expenses, quotes) : null), [event, expenses, quotes])
@@ -114,6 +114,7 @@ export function OrganizerEvent() {
             <EventForm
               key={event.id + event.sponsor_budget + event.name}
               initial={event}
+              currencyLocked={quotes.length > 0 || expenses.length > 0}
               submitLabel="Guardar cambios"
               onSubmit={async (input) => {
                 setEvent(await api.updateEvent(event.id, input))
