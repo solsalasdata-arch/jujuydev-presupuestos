@@ -2,7 +2,7 @@
 export function parseAmount(raw: string): number {
   const s = raw.trim()
   let normalized: string
-  if (/^-?\d+(?:[.,]\d{1,2})?$/.test(s)) {
+  if (/^-?(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(s)) {
     normalized = s.replace(',', '.')
   } else if (/^-?\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s)) {
     normalized = s.replace(/\./g, '').replace(',', '.')
