@@ -1,10 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
+import { appConfig } from './runtimeConfig'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
-
-export const isSupabaseConfigured = Boolean(url && anonKey && !url.includes('xxxxxxxx'))
-
-export const supabase = isSupabaseConfigured ? createClient(url!, anonKey!) : null
+export const supabase = appConfig.mode === 'supabase' ? createClient(appConfig.url, appConfig.key) : null
 
 export const RECEIPTS_BUCKET = 'boletas'

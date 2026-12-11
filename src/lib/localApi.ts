@@ -1,7 +1,7 @@
 import type { Api, Session } from './api'
 import { categoryLabel } from './categories'
 import { compressImage, fileToDataUrl } from './image'
-import type { Category, EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
+import type { Category, EventItem, Expense, ExpenseInput, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
 
 /** Implementación "modo demo": guarda todo en localStorage (sin Supabase). */
 
@@ -82,6 +82,12 @@ function toPublicExpense({ id, event_id, expense_date, supplier, category, descr
 const sortEvents = (a: EventItem, b: EventItem) => (b.start_date ?? '').localeCompare(a.start_date ?? '')
 const sortQuotes = (a: Quote, b: Quote) => a.category.localeCompare(b.category) || a.amount - b.amount
 const sortExpenses = (a: Expense, b: Expense) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at)
+
+function validateExpenseQuote(db: Db, expense: ExpenseInput) {
+  if (expense.quote_id && !db.quotes.some(
+    (quote) => quote.id === expense.quote_id && quote.event_id === expense.event_id && quote.category === expense.category,
+  )) throw new Error('La cotización debe corresponder al evento y a la categoría del gasto.')
+}
 
 export const localApi: Api = {
   mode: 'demo',
@@ -179,6 +185,10 @@ export const localApi: Api = {
     requireOrganizer()
     const db = load()
     const q = find(db.quotes, id)
+    if (((patch.event_id ?? q.event_id) !== q.event_id || (patch.category ?? q.category) !== q.category) &&
+        db.expenses.some((expense) => expense.quote_id === id)) {
+      throw new Error('No se puede cambiar el evento o categoría de una cotización vinculada a un gasto.')
+    }
     if (patch.category && patch.category !== q.category) q.is_selected = false
     Object.assign(q, patch)
     save(db)
@@ -213,6 +223,7 @@ export const localApi: Api = {
     requireOrganizer()
     const data = await receiptData(receipt)
     const db = load()
+    validateExpenseQuote(db, input)
     const x: Expense = { ...input, id: uid(), receipt_path: data ?? null, created_at: now() }
     db.expenses.push(x)
     save(db)
@@ -222,7 +233,9 @@ export const localApi: Api = {
     requireOrganizer()
     const data = await receiptData(receipt)
     const db = load()
-    const x = Object.assign(find(db.expenses, id), patch)
+    const x = find(db.expenses, id)
+    validateExpenseQuote(db, { ...x, ...patch })
+    Object.assign(x, patch)
     if (data !== undefined) x.receipt_path = data
     save(db)
     return delay(x)
@@ -238,6 +251,7 @@ export const localApi: Api = {
     if (!path.startsWith('data:')) throw new Error('No se encontró la boleta')
     return (await fetch(path)).blob()
   },
+  async cleanupReceipts() {},
 }
 
 // ---------------------------------------------------------------------------

@@ -1,19 +1,12 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { isPublicKey } from './src/lib/appConfig.ts'
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  build: {
-    chunkSizeWarningLimit: 700,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) return 'charts'
-          if (id.includes('node_modules/jspdf') || id.includes('node_modules/html2canvas')) return 'pdf'
-          if (id.includes('node_modules/@supabase')) return 'supabase'
-        },
-      },
-    },
-  },
+export default defineConfig(({ mode }) => {
+  const key = loadEnv(mode, process.cwd()).VITE_SUPABASE_ANON_KEY?.trim()
+  if (key && !isPublicKey(key)) {
+    throw new Error('VITE_SUPABASE_ANON_KEY debe ser una clave pública anon o publishable.')
+  }
+  return { plugins: [react(), tailwindcss()] }
 })

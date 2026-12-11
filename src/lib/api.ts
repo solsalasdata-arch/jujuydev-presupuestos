@@ -1,5 +1,5 @@
 import { localApi } from './localApi'
-import { isSupabaseConfigured } from './supabase'
+import { appConfig } from './runtimeConfig'
 import { supabaseApi } from './supabaseApi'
 import type { EventInput, EventItem, Expense, ExpenseInput, PublicEvent, PublicExpense, PublicQuote, Quote, QuoteInput, ReceiptChange } from './types'
 
@@ -37,9 +37,10 @@ export interface Api extends EventReader<EventItem, Quote, Expense> {
   updateExpense(id: string, patch: Partial<ExpenseInput>, receipt?: ReceiptChange): Promise<Expense>
   deleteExpense(id: string): Promise<void>
   downloadReceipt(path: string): Promise<Blob>
+  cleanupReceipts(): Promise<void>
 }
 
-export const api: Api = isSupabaseConfigured ? supabaseApi : localApi
+export const api: Api = appConfig.mode === 'demo' ? localApi : supabaseApi
 
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message

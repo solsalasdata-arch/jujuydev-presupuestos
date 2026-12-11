@@ -31,7 +31,34 @@ export function OrganizerGuard() {
         </button>
       </div>
     )
-  return <Outlet />
+  return (
+    <>
+      {api.mode === 'supabase' && <ReceiptCleanupStatus />}
+      <Outlet />
+    </>
+  )
+}
+
+function ReceiptCleanupStatus() {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const run = () => void api.cleanupReceipts().then(
+      () => { if (active) setFailed(false) },
+      () => { if (active) setFailed(true) },
+    )
+    run()
+    const timer = window.setInterval(run, 60_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  return failed && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-amber-900" role="status">
+    No se pudo completar la limpieza de boletas. Los archivos siguen privados y el panel volverá a intentarlo.
+  </p>
 }
 
 export function OrganizerHome() {
