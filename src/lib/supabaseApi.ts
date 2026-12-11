@@ -101,8 +101,17 @@ export const supabaseApi: Api = {
     await client().auth.signOut()
   },
   onAuthChange(cb) {
-    const { data } = client().auth.onAuthStateChange(() => cb())
-    return () => data.subscription.unsubscribe()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const { data } = client().auth.onAuthStateChange((event) => {
+      if (event === 'INITIAL_SESSION') return
+      clearTimeout(timer)
+      // Supabase Auth emits from inside its session lock.
+      timer = setTimeout(cb, 0)
+    })
+    return () => {
+      clearTimeout(timer)
+      data.subscription.unsubscribe()
+    }
   },
 
   async listEvents() {

@@ -12,8 +12,11 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">
+        Saltar al contenido
+      </a>
       <header className="sticky top-0 z-40 bg-slate-900 print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-8 w-8" />
             <span className="leading-tight">
@@ -21,15 +24,15 @@ export function Layout() {
               <span className="block text-[11px] font-medium tracking-wide text-slate-400 uppercase">Presupuestos abiertos</span>
             </span>
           </Link>
-          <nav className="flex items-center gap-1">
-            <NavLink to="/" end className={navClass}>
+          <nav className="flex items-center gap-1" aria-label="Navegación principal">
+            <NavLink to="/" end className={navClass} aria-label="Eventos">
               <LayoutDashboard size={16} /> <span className="hidden sm:inline">Eventos</span>
             </NavLink>
-            <NavLink to="/organizador" className={navClass}>
+            <NavLink to="/organizador" className={navClass} aria-label="Organizador">
               <ShieldCheck size={16} /> <span className="hidden sm:inline">Organizador</span>
             </NavLink>
             {session && (
-              <button type="button" onClick={() => void signOut()} className={navClass({ isActive: false })} title="Cerrar sesión">
+              <button type="button" onClick={() => void signOut()} className={navClass({ isActive: false })} aria-label="Cerrar sesión">
                 <LogOut size={16} />
               </button>
             )}
@@ -46,7 +49,7 @@ export function Layout() {
           </p>
         </div>
       )}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 scroll-mt-28 px-4 py-6 sm:py-8">
         <Outlet />
       </main>
       <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500 print:hidden">
