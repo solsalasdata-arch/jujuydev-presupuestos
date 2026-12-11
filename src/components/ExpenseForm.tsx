@@ -37,23 +37,24 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
     initial ? String(initial.amount).replace('.', ',') : draft?.amount != null ? String(draft.amount).replace('.', ',') : '',
   )
   const [quoteId, setQuoteId] = useState<string>(initial?.quote_id ?? draft?.quote_id ?? '')
-  const [file, setFile] = useState<File | null>(null)
+  const [attachment, setAttachment] = useState<{ file: File; url: string } | null>(null)
+  const file = attachment?.file
   const [removeExisting, setRemoveExisting] = useState(false)
-  const [preview, setPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!file) return setPreview(null)
-    const url = URL.createObjectURL(file)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [file])
+    if (attachment) return () => URL.revokeObjectURL(attachment.url)
+  }, [attachment])
+
+  function chooseFile(file: File | undefined) {
+    if (file) setAttachment({ file, url: URL.createObjectURL(file) })
+  }
 
   const categoryQuotes = useMemo(() => quotes.filter((q) => q.category === category), [quotes, category])
   const existingPath = !removeExisting ? initial?.receipt_path ?? null : null
   const existing = useReceiptFile(existingPath)
-  const shownUrl = file ? preview : existing?.url
+  const shownUrl = attachment?.url ?? existing?.url
   const shownIsPdf = file ? file.type === 'application/pdf' : existing?.pdf
 
   async function submit(e: FormEvent) {
@@ -75,7 +76,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
           amount: Math.round(value * 100) / 100,
           quote_id: categoryQuotes.some((q) => q.id === quoteId) ? quoteId : null,
         },
-        { file, remove: removeExisting && !file },
+        { file: file ?? null, remove: removeExisting && !file },
       )
     } catch (err) {
       setError(errorMessage(err))
@@ -137,13 +138,13 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
               <div className="flex flex-wrap gap-2">
                 <label className="btn-secondary cursor-pointer py-1.5">
                   <Camera size={15} /> Reemplazar
-                  <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => chooseFile(e.target.files?.[0])} />
                 </label>
                 <button
                   type="button"
                   className="btn-danger py-1.5"
                   onClick={() => {
-                    if (file) setFile(null)
+                    if (file) setAttachment(null)
                     else setRemoveExisting(true)
                   }}
                 >
@@ -159,7 +160,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
               <span className="font-medium text-violet-700">Sacá o elegí una foto</span> de la boleta física
             </span>
             <span className="text-xs">JPG, PNG, HEIC o PDF · se comprime automáticamente</span>
-            <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => chooseFile(e.target.files?.[0])} />
           </label>
         )}
       </div>

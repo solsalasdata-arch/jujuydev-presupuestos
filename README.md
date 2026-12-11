@@ -10,7 +10,7 @@ pública de solo lectura para la comunidad y los sponsors. Las boletas originale
 
 | Módulo | Ruta | Qué hace |
 | --- | --- | --- |
-| Inicio | `/` | Lista de eventos publicados. |
+| Inicio | `/` | Buscador de rendiciones por nombre del evento, lugar o sponsor. |
 | Modo Transparencia | `/evento/:id` | Público, sin login para eventos publicados. Presupuesto del sponsor, total gastado, saldo, gráficos por categoría, tabla de gastos filtrable, cotizaciones consultadas y exportación a **CSV** / **PDF** sin datos de uso interno. |
 | Modo Organizador | `/organizador` | Login con Supabase Auth. Crear / editar / eliminar eventos y monto del sponsor. |
 | · Resumen | `/organizador/evento/:id` | Dashboard + “cotizado (elegidas)” vs. gastado real. |
@@ -125,6 +125,11 @@ como variables de entorno del hosting.
 Usá Node 24 (la versión de desarrollo y CI está fijada en `.nvmrc`). Después del despliegue, comprobá
 que la portada lista eventos reales y que el panel puede subir, abrir y quitar una boleta de prueba.
 
+Las rendiciones publicadas actualizan el título y la descripción en el navegador. Las vistas privadas
+y no disponibles solicitan no ser indexadas y no usan el nombre del evento en los metadatos.
+El HTML inicial es común a todas las rutas: las vistas previas de redes que no ejecutan JavaScript
+no pueden mostrar metadatos específicos por evento.
+
 ## Scripts
 
 | Comando | Descripción |
@@ -132,7 +137,7 @@ que la portada lista eventos reales y que el panel puede subir, abrir y quitar u
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Type-check + build de producción |
 | `npm run lint` | oxlint |
-| `npm test` | Pruebas de montos, configuración, paginación, lectura demo y exportación CSV |
+| `npm test` | Pruebas de montos, configuración, paginación, lectura demo, exportación CSV, selección de adaptador y búsqueda/metadatos |
 | `npm run preview` | Sirve el build |
 
 GitHub Actions verifica instalación reproducible, lint, pruebas, build y migraciones con PostgreSQL de prueba.

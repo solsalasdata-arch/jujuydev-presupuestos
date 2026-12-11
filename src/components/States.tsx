@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 export function Loading({ label = 'Cargando…' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
+    <div role="status" className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
       <Loader2 className="animate-spin" size={18} /> {label}
     </div>
   )
@@ -14,7 +14,7 @@ export function ErrorBox({ message, children }: { message: string; children?: Re
     <div className="card flex items-start gap-3 border-red-200 bg-red-50 p-4 text-sm text-red-700">
       <AlertTriangle size={18} className="mt-0.5 shrink-0" />
       <div className="space-y-2">
-        <p>{message}</p>
+        <p role="alert">{message}</p>
         {children}
       </div>
     </div>

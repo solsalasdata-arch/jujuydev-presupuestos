@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage, type EventReader } from '../lib/api'
 import type { PublicEvent, PublicExpense, PublicQuote } from '../lib/types'
+
+async function readEvent<E extends PublicEvent, Q extends PublicQuote, X extends PublicExpense>(
+  reader: EventReader<E, Q, X>, id: string,
+) {
+  return Promise.all([reader.getEvent(id), reader.listQuotes(id), reader.listExpenses(id)])
+}
 
 export function useEventData<E extends PublicEvent, Q extends PublicQuote, X extends PublicExpense>(
   eventId: string | undefined,
@@ -10,32 +16,32 @@ export function useEventData<E extends PublicEvent, Q extends PublicQuote, X ext
   const [event, setEvent] = useState<E | null>(null)
   const [quotes, setQuotes] = useState<Q[]>([])
   const [expenses, setExpenses] = useState<X[]>([])
-  const [loading, setLoading] = useState(true)
+  const query = useMemo(() => ({ eventId, reader, isOrganizer }), [eventId, reader, isOrganizer])
+  const [loaded, setLoaded] = useState<typeof query | null>(null)
   const [error, setError] = useState<string | null>(null)
   const requestId = useRef(0)
 
-  const reload = useCallback(async () => {
+  const load = useCallback(async () => {
+    const { eventId, reader } = query
     if (!eventId) return
     const request = ++requestId.current
-    try {
-      const [ev, qs, xs] = await Promise.all([reader.getEvent(eventId), reader.listQuotes(eventId), reader.listExpenses(eventId)])
+    await readEvent(reader, eventId).then(([ev, qs, xs]) => {
       if (request !== requestId.current) return
       setEvent(ev)
       setQuotes(qs)
       setExpenses(xs)
       setError(null)
-    } catch (err) {
+    }, (err: unknown) => {
       if (request === requestId.current) setError(errorMessage(err))
-    } finally {
-      if (request === requestId.current) setLoading(false)
-    }
-  }, [eventId, reader])
+    }).finally(() => {
+      if (request === requestId.current) setLoaded(query)
+    })
+  }, [query])
 
   useEffect(() => {
-    setLoading(true)
-    void reload()
+    void load()
     return () => { requestId.current += 1 }
-  }, [reload, isOrganizer])
+  }, [load])
 
-  return { event, quotes, expenses, loading, error, reload, setEvent }
+  return { event, quotes, expenses, loading: Boolean(eventId) && loaded !== query, error, reload: load, setEvent }
 }

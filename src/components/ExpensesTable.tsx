@@ -46,10 +46,10 @@ export function ExpensesTable<T extends PublicExpense & Partial<Pick<Expense, 'r
         </div>
         <label className="relative sm:w-64">
           <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
-          <input className="input pl-9" placeholder="Buscar proveedor o detalle" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className="input pl-9" aria-label="Buscar proveedor o detalle" placeholder="Buscar proveedor o detalle" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-600" tabIndex={0} role="region" aria-label="Tabla de gastos">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-slate-50 text-left text-xs tracking-wide text-slate-500 uppercase">
             <tr>
@@ -59,7 +59,7 @@ export function ExpensesTable<T extends PublicExpense & Partial<Pick<Expense, 'r
               <th className="px-4 py-3 font-medium">Detalle</th>
               <th className="px-4 py-3 text-right font-medium">Monto</th>
               {onViewReceipt && <th className="px-4 py-3 text-center font-medium">Boleta</th>}
-              {editable && <th className="px-4 py-3" />}
+              {editable && <th className="px-4 py-3"><span className="sr-only">Acciones</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -131,6 +131,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick():
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-full px-3 py-1 text-xs font-medium transition ${
         active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'

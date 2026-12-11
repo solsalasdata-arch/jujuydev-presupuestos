@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api, errorMessage } from '../lib/api'
+import { matchesEvent } from '../lib/eventDiscovery'
 import { formatDateRange, formatMoney } from '../lib/format'
 import type { PublicEvent } from '../lib/types'
 import { Empty, ErrorBox, Loading } from '../components/States'
@@ -11,7 +12,11 @@ export function Home() {
   const { session } = useAuth()
   const [events, setEvents] = useState<PublicEvent[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const isOrganizer = Boolean(session?.isOrganizer)
   const visibleEvents = events?.filter((event) => event.is_public || session?.isOrganizer)
+  const matchingEvents = visibleEvents?.filter((event) => matchesEvent(event, query))
 
   useEffect(() => {
     let active = true
@@ -24,7 +29,7 @@ export function Home() {
       })
       .catch((err) => { if (active) setError(errorMessage(err)) })
     return () => { active = false }
-  }, [session])
+  }, [isOrganizer, attempt])
 
   return (
     <div className="space-y-8">
@@ -38,7 +43,13 @@ export function Home() {
         </p>
       </section>
 
-      {error && <ErrorBox message={error} />}
+      {error && (
+        <ErrorBox message={error}>
+          <button type="button" className="btn-secondary" onClick={() => { setError(null); setAttempt((n) => n + 1) }}>
+            Reintentar
+          </button>
+        </ErrorBox>
+      )}
       {!visibleEvents && !error && <Loading />}
       {visibleEvents?.length === 0 && (
         <Empty icon={<CalendarDays size={32} />} title="Todavía no hay eventos publicados">
@@ -52,11 +63,29 @@ export function Home() {
         </Empty>
       )}
       {visibleEvents && visibleEvents.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleEvents.map((ev) => (
+        <section aria-labelledby="events-title" className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 id="events-title" className="text-xl font-bold text-slate-900">Rendiciones de eventos</h2>
+              <p className="text-sm text-slate-600" role="status">
+                {matchingEvents?.length} de {visibleEvents.length} eventos
+              </p>
+            </div>
+            <label className="sm:w-72">
+              <span className="label">Buscar eventos</span>
+              <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre, lugar o sponsor" />
+            </label>
+          </div>
+          {matchingEvents?.length === 0 && (
+            <Empty icon={<CalendarDays size={32} />} title="No encontramos eventos con esa búsqueda">
+              <button type="button" className="btn-secondary" onClick={() => setQuery('')}>Limpiar búsqueda</button>
+            </Empty>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {matchingEvents?.map((ev) => (
             <Link key={ev.id} to={`/evento/${ev.id}`} className="card group flex flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-start justify-between gap-2">
-                <h2 className="font-semibold text-slate-900 group-hover:text-violet-700">{ev.name}</h2>
+                <h3 className="font-semibold text-slate-900 group-hover:text-violet-700">{ev.name}</h3>
                 {ev.is_public ? (
                   <Eye size={16} className="shrink-0 text-emerald-600" aria-label="Público" />
                 ) : (
@@ -82,7 +111,8 @@ export function Home() {
               </div>
             </Link>
           ))}
-        </div>
+          </div>
+        </section>
       )}
     </div>
   )

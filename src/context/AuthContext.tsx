@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type Session } from '../lib/api'
 
 interface AuthValue {
@@ -14,18 +14,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
 
-  const refresh = useCallback(async () => {
-    try {
-      setSession(await api.getSession())
-    } finally {
+  useEffect(() => {
+    let active = true
+    let request = 0
+    const refresh = async () => {
+      const current = ++request
+      const next = await api.getSession().catch(() => null)
+      if (!active || request !== current) return
+      setSession((previous) => previous?.email === next?.email && previous?.isOrganizer === next?.isOrganizer ? previous : next)
       setReady(true)
     }
-  }, [])
-
-  useEffect(() => {
+    const unsubscribe = api.onAuthChange(() => { void refresh() })
     void refresh()
-    return api.onAuthChange(() => void refresh())
-  }, [refresh])
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
 
   const value = useMemo<AuthValue>(
     () => ({
