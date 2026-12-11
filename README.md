@@ -23,18 +23,22 @@ Categorías: Coffee Break, Almuerzo, Logística, Premios, Otros.
 ## Puesta en marcha
 
 ```bash
-npm install
+nvm install
+nvm use
+npm ci
 cp .env.example .env   # completar con los datos de Supabase
 npm run dev
 ```
 
-Sin variables de Supabase la app arranca en **modo demo** (datos de ejemplo en `localStorage`, clave
-de organizador `jujuydev`, configurable con `VITE_DEMO_ORGANIZER_KEY`). Sirve para probar la UI sin backend.
+En desarrollo, sin variables de Supabase, la app arranca en **modo demo** (datos de ejemplo en
+`localStorage`, clave de organizador `jujuydev`, configurable con `VITE_DEMO_ORGANIZER_KEY`). Para
+publicar un demo, configurá explícitamente `VITE_KOUNT_MODE=demo`. Un build de producción sin configuración
+válida de Supabase muestra un aviso y no permite cargar ni guardar datos de ejemplo.
 
 ### Configurar Supabase
 
 1. Crear un proyecto en [supabase.com](https://supabase.com).
-2. **SQL Editor** → ejecutar [`schema.sql`](./schema.sql) y, a continuación, las dos migraciones
+2. **SQL Editor** → ejecutar [`schema.sql`](./schema.sql) y, a continuación, las migraciones
    indicadas abajo, en orden. Opcional: ejecutar [`seed.sql`](./seed.sql) para cargar el hackathon de ejemplo.
 3. **Authentication → Users → Add user**: crear el usuario organizador (email + contraseña).
    Recomendado: desactivar *Allow new users to sign up* en Authentication → Sign In / Providers.
@@ -43,7 +47,8 @@ de organizador `jujuydev`, configurable con `VITE_DEMO_ORGANIZER_KEY`). Sirve pa
    insert into public.organizers (user_id)
    select id from auth.users where email = 'tu-mail@ejemplo.com';
    ```
-5. En **Project Settings → API** copiar `Project URL` y `anon public key` a `.env`:
+5. En **Project Settings → API** copiar `Project URL` y la clave pública `anon` o `publishable` a `.env`.
+   Nunca uses una clave `service_role` ni `sb_secret_…` en variables del frontend.
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
    VITE_SUPABASE_ANON_KEY=eyJ...
@@ -71,19 +76,54 @@ el frontend nuevo. No vuelvas a correr `schema.sql` para una instancia existente
    eventos existentes.
 2. [`002_lock_event_currency.sql`](./migrations/002_lock_event_currency.sql): protege cambios de moneda
    con movimientos dentro de la base.
+3. [`003_receipt_cleanup.sql`](./migrations/003_receipt_cleanup.sql): registra las subidas y la limpieza
+   pendiente de las boletas. Aplicala en la misma ventana que el frontend nuevo: la versión anterior no
+   reserva archivos y, una vez aplicada, no podrá subir nuevas boletas. Los archivos adjuntos existentes se conservan.
+4. [`004_expense_quote_integrity.sql`](./migrations/004_expense_quote_integrity.sql): exige que los gastos
+   y sus cotizaciones pertenezcan al mismo evento y categoría. Si ya aplicaste 001/002, ejecutá solo 003/004.
+   La migración 004 se detiene sin modificar datos si encuentra vínculos históricos inconsistentes.
 
-Coordiná el cambio con el despliegue: el frontend anterior todavía consulta las tablas directamente y
-usa URLs públicas. Después verificá en sesión anónima que las rutas anteriores de boletas sean rechazadas
+Si todavía no aplicaste 001, coordiná el cambio con el despliegue: el frontend anterior a esa migración
+consulta las tablas directamente y usa URLs públicas. Después verificá que las rutas anteriores sean rechazadas
 por Storage, y en el panel que las boletas existentes se sigan abriendo. Los archivos que alguien ya
 descargó o que quedaron en cachés públicas anteriores no se pueden recuperar con este cambio: revisá
 los enlaces históricos si hubo documentos sensibles y, si se necesita invalidar contenido en CDN,
 coordiná su purga con el proveedor.
+
+Para revisar vínculos antes de 004, listá los gastos afectados y corregí o desvinculá los registros tras
+revisarlos (no se cambian automáticamente):
+
+```sql
+select x.id as expense_id, q.id as quote_id
+from public.expenses x join public.quotes q on q.id = x.quote_id
+where (x.event_id, x.category) is distinct from (q.event_id, q.category);
+```
+
+### Limpieza de comprobantes
+
+Quitar, reemplazar o borrar una boleta registra su ruta para limpieza en la misma transacción que el
+gasto. Una subida interrumpida queda reservada durante 15 minutos y luego pasa a limpieza si no se adjuntó.
+El panel autenticado procesa la cola al entrar y cada minuto; si Storage falla, la tarea permanece
+pendiente y se reintenta tras cinco minutos mientras haya un organizador conectado o al volver al panel.
+Esto no borra archivos históricos sin referencia: para revisarlos primero, sin borrar nada:
+
+```sql
+select o.name from storage.objects o
+where o.bucket_id = 'boletas'
+  and not exists (select 1 from public.expenses x where x.receipt_path = o.name)
+  and not exists (select 1 from public.receipt_cleanup r where r.path = o.name);
+```
+
+Verificá respaldo y retención antes de eliminar esos archivos desde Storage; no borres directamente en
+`storage.objects`. No se configuró un borrado programado fuera del panel.
 
 ## Deploy
 
 Es una SPA estática (`npm run build` → `dist/`). Incluye `vercel.json` y `public/_redirects` (Netlify)
 para que `/evento/:id` funcione al recargar. Cargar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`
 como variables de entorno del hosting.
+Usá Node 24 (la versión de desarrollo y CI está fijada en `.nvmrc`). Después del despliegue, comprobá
+que la portada lista eventos reales y que el panel puede subir, abrir y quitar una boleta de prueba.
 
 ## Scripts
 
@@ -92,5 +132,7 @@ como variables de entorno del hosting.
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Type-check + build de producción |
 | `npm run lint` | oxlint |
-| `npm test` | Pruebas de montos, lectura demo y exportación CSV |
+| `npm test` | Pruebas de montos, configuración, paginación, lectura demo y exportación CSV |
 | `npm run preview` | Sirve el build |
+
+GitHub Actions verifica instalación reproducible, lint, pruebas, build y migraciones con PostgreSQL de prueba.

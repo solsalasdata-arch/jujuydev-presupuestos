@@ -1,7 +1,8 @@
 import type { Api, Session } from './api'
 import { compressImage } from './image'
+import { readAllPages } from './pagination'
 import { RECEIPTS_BUCKET, supabase } from './supabase'
-import type { EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
+import type { EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote } from './types'
 
 function client() {
   if (!supabase) throw new Error('Supabase no está configurado')
@@ -9,6 +10,9 @@ function client() {
 }
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error?.message.includes('expenses_quote_matches_event_and_category')) {
+    throw new Error('La cotización y el gasto vinculado deben pertenecer al mismo evento y categoría.')
+  }
   if (res.error) throw new Error(res.error.message)
   return res.data
 }
@@ -27,9 +31,12 @@ async function currentSession(): Promise<Session | null> {
 
 async function uploadReceipt(eventId: string, file: File): Promise<string> {
   const prepared = await compressImage(file)
-  const ext = (prepared.name.split('.').pop() || 'jpg').toLowerCase()
+  const extension = prepared.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toLowerCase()
+  const ext = extension ?? (prepared.type === 'application/pdf' ? 'pdf' : 'jpg')
   const path = `${eventId}/${crypto.randomUUID()}.${ext}`
-  const { error } = await client().storage.from(RECEIPTS_BUCKET).upload(path, prepared, {
+  const sb = client()
+  check(await sb.rpc('reserve_receipt_upload', { p_path: path }))
+  const { error } = await sb.storage.from(RECEIPTS_BUCKET).upload(path, prepared, {
     contentType: prepared.type || undefined,
     cacheControl: '0',
     upsert: false,
@@ -38,37 +45,47 @@ async function uploadReceipt(eventId: string, file: File): Promise<string> {
   return path
 }
 
-async function removeReceipt(path: string | null | undefined) {
-  if (!path) return
-  await client().storage.from(RECEIPTS_BUCKET).remove([path])
+async function drainReceiptCleanup() {
+  const sb = client()
+  for (;;) {
+    const paths = check(await sb.rpc('claim_receipt_cleanup')) as string[]
+    if (!paths.length) return
+    check(await sb.storage.from(RECEIPTS_BUCKET).remove(paths))
+    check(await sb.rpc('complete_receipt_cleanup', { p_paths: paths }))
+  }
 }
 
-async function applyReceipt(eventId: string, previous: string | null, change?: ReceiptChange) {
-  if (change?.file) return { next: await uploadReceipt(eventId, change.file), stale: previous }
-  if (change?.remove) return { next: null, stale: previous }
-  return { next: previous, stale: null }
+let activeCleanup: Promise<void> | undefined
+
+function cleanupReceipts() {
+  return activeCleanup ??= drainReceiptCleanup().finally(() => { activeCleanup = undefined })
+}
+
+function cleanAfterMutation() {
+  void cleanupReceipts().catch(() => console.warn('Hay boletas pendientes de limpiar. Se volverá a intentar desde el panel.'))
 }
 
 export const supabaseApi: Api = {
   mode: 'supabase',
   public: {
     async listEvents() {
-      const rows = check(await client().from('published_events').select('*').order('start_date', { ascending: false, nullsFirst: false }))
-      return (rows as PublicEvent[]).map(toEvent)
+      const rows = await readAllPages<PublicEvent>((from, to) => client().from('published_events').select('*', { count: 'exact' })
+        .order('start_date', { ascending: false, nullsFirst: false }).order('id').range(from, to))
+      return rows.map(toEvent)
     },
     async getEvent(id) {
       const row = check(await client().from('published_events').select('*').eq('id', id).maybeSingle())
       return row ? toEvent(row as PublicEvent) : null
     },
     async listQuotes(eventId) {
-      const rows = check(await client().from('published_quotes').select('*').eq('event_id', eventId).order('category').order('amount'))
-      return (rows as PublicQuote[]).map(toQuote)
+      const rows = await readAllPages<PublicQuote>((from, to) => client().from('published_quotes').select('*', { count: 'exact' })
+        .eq('event_id', eventId).order('category').order('amount').order('id').range(from, to))
+      return rows.map(toQuote)
     },
     async listExpenses(eventId) {
-      const rows = check(
-        await client().from('published_expenses').select('*').eq('event_id', eventId).order('expense_date', { ascending: false }).order('id'),
-      )
-      return (rows as PublicExpense[]).map(toExpense)
+      const rows = await readAllPages<PublicExpense>((from, to) => client().from('published_expenses').select('*', { count: 'exact' })
+        .eq('event_id', eventId).order('expense_date', { ascending: false }).order('id').range(from, to))
+      return rows.map(toExpense)
     },
   },
 
@@ -89,8 +106,9 @@ export const supabaseApi: Api = {
   },
 
   async listEvents() {
-    const rows = check(await client().from('events').select('*').order('start_date', { ascending: false, nullsFirst: false }))
-    return (rows as EventItem[]).map(toEvent)
+    const rows = await readAllPages<EventItem>((from, to) => client().from('events').select('*', { count: 'exact' })
+      .order('start_date', { ascending: false, nullsFirst: false }).order('id').range(from, to))
+    return rows.map(toEvent)
   },
   async getEvent(id) {
     const row = check(await client().from('events').select('*').eq('id', id).maybeSingle())
@@ -103,17 +121,14 @@ export const supabaseApi: Api = {
     return toEvent(check(await client().from('events').update(patch).eq('id', id).select().single()) as EventItem)
   },
   async deleteEvent(id) {
-    const sb = client()
-    const { data: files } = await sb.storage.from(RECEIPTS_BUCKET).list(id, { limit: 1000 })
-    check(await sb.from('events').delete().eq('id', id))
-    if (files?.length) await sb.storage.from(RECEIPTS_BUCKET).remove(files.map((f) => `${id}/${f.name}`))
+    check(await client().from('events').delete().eq('id', id))
+    cleanAfterMutation()
   },
 
   async listQuotes(eventId) {
-    const rows = check(
-      await client().from('quotes').select('*').eq('event_id', eventId).order('category').order('amount'),
-    )
-    return (rows as Quote[]).map(toQuote)
+    const rows = await readAllPages<Quote>((from, to) => client().from('quotes').select('*', { count: 'exact' })
+      .eq('event_id', eventId).order('category').order('amount').order('id').range(from, to))
+    return rows.map(toQuote)
   },
   async createQuote(input) {
     return toQuote(check(await client().from('quotes').insert(input).select().single()) as Quote)
@@ -129,52 +144,35 @@ export const supabaseApi: Api = {
   },
 
   async listExpenses(eventId) {
-    const rows = check(
-      await client()
-        .from('expenses')
-        .select('*')
-        .eq('event_id', eventId)
-        .order('expense_date', { ascending: false })
-        .order('created_at', { ascending: false }),
-    )
-    return (rows as Expense[]).map(toExpense)
+    const rows = await readAllPages<Expense>((from, to) => client().from('expenses').select('*', { count: 'exact' })
+      .eq('event_id', eventId).order('expense_date', { ascending: false }).order('created_at', { ascending: false }).order('id').range(from, to))
+    return rows.map(toExpense)
   },
   async createExpense(input, receipt) {
-    const { next } = await applyReceipt(input.event_id, null, receipt)
-    try {
-      return toExpense(
-        check(await client().from('expenses').insert({ ...input, receipt_path: next }).select().single()) as Expense,
-      )
-    } catch (err) {
-      await removeReceipt(next)
-      throw err
-    }
+    const path = receipt?.file ? await uploadReceipt(input.event_id, receipt.file) : null
+    return toExpense(check(await client().from('expenses').insert({ ...input, receipt_path: path }).select().single()) as Expense)
   },
   async updateExpense(id, patch, receipt) {
     const sb = client()
-    const current = check(await sb.from('expenses').select('event_id, receipt_path').eq('id', id).single()) as Pick<
-      Expense,
-      'event_id' | 'receipt_path'
-    >
-    const { next, stale } = await applyReceipt(current.event_id, current.receipt_path, receipt)
-    const row = toExpense(
-      check(await sb.from('expenses').update({ ...patch, receipt_path: next }).eq('id', id).select().single()) as Expense,
-    )
-    await removeReceipt(stale)
+    const input: Partial<Expense> = { ...patch }
+    if (receipt?.file) {
+      const current = check(await sb.from('expenses').select('event_id').eq('id', id).single()) as Pick<Expense, 'event_id'>
+      input.receipt_path = await uploadReceipt(patch.event_id ?? current.event_id, receipt.file)
+    } else if (receipt?.remove) {
+      input.receipt_path = null
+    }
+    const row = toExpense(check(await sb.from('expenses').update(input).eq('id', id).select().single()) as Expense)
+    if (input.receipt_path !== undefined) cleanAfterMutation()
     return row
   },
   async deleteExpense(id) {
-    const sb = client()
-    const current = check(await sb.from('expenses').select('receipt_path').eq('id', id).single()) as Pick<
-      Expense,
-      'receipt_path'
-    >
-    check(await sb.from('expenses').delete().eq('id', id))
-    await removeReceipt(current.receipt_path)
+    check(await client().from('expenses').delete().eq('id', id))
+    cleanAfterMutation()
   },
   async downloadReceipt(path) {
     const file = check(await client().storage.from(RECEIPTS_BUCKET).download(path))
     if (!file) throw new Error('No se encontró la boleta')
     return file
   },
+  cleanupReceipts,
 }

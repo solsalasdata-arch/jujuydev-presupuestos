@@ -1,11 +1,15 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { Loading } from './components/States'
 import { AuthProvider } from './context/AuthContext'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
-import { OrganizerGuard, OrganizerHome } from './pages/Organizer'
-import { OrganizerEvent } from './pages/OrganizerEvent'
-import { PublicEvent } from './pages/PublicEvent'
+
+const OrganizerGuard = lazy(() => import('./pages/Organizer').then((m) => ({ default: m.OrganizerGuard })))
+const OrganizerHome = lazy(() => import('./pages/Organizer').then((m) => ({ default: m.OrganizerHome })))
+const OrganizerEvent = lazy(() => import('./pages/OrganizerEvent').then((m) => ({ default: m.OrganizerEvent })))
+const PublicEvent = lazy(() => import('./pages/PublicEvent').then((m) => ({ default: m.PublicEvent })))
 
 export default function App() {
   return (
@@ -14,8 +18,8 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
-            <Route path="evento/:id" element={<PublicEvent />} />
-            <Route path="organizador" element={<OrganizerGuard />}>
+            <Route path="evento/:id" element={<Suspense fallback={<Loading />}><PublicEvent /></Suspense>} />
+            <Route path="organizador" element={<Suspense fallback={<Loading />}><OrganizerGuard /></Suspense>}>
               <Route index element={<OrganizerHome />} />
               <Route path="evento/:id" element={<OrganizerEvent />} />
             </Route>

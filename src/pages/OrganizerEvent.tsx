@@ -1,5 +1,5 @@
 import { ArrowLeft, ClipboardList, ExternalLink, LayoutDashboard, Receipt, Settings2, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CategoryCharts } from '../components/CategoryCharts'
 import { EventForm } from '../components/EventForm'
@@ -28,6 +28,12 @@ export function OrganizerEvent() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'resumen') as TabId
   const setTab = (t: TabId) => setParams(t === 'resumen' ? {} : { tab: t }, { replace: true })
+  const tabsId = useId()
+  const tabId = (t: TabId) => `${tabsId}-tab-${t}`
+  const panelId = (t: TabId) => `${tabsId}-panel-${t}`
+  const panelProps = (t: TabId) => ({
+    id: panelId(t), role: 'tabpanel', 'aria-labelledby': tabId(t), tabIndex: 0, hidden: tab !== t,
+  })
   const { event, quotes, expenses, loading, error, reload, setEvent } = useEventData(id, api)
   const [draft, setDraft] = useState<ExpenseDraft | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -51,13 +57,28 @@ export function OrganizerEvent() {
         }
       />
 
-      <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-slate-200/60 p-1" role="tablist">
-        {TABS.map((t) => (
+      <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-slate-200/60 p-1" role="tablist" aria-label="Secciones del evento">
+        {TABS.map((t, index) => (
           <button
             key={t.id}
+            id={tabId(t.id)}
+            type="button"
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls={panelId(t.id)}
+            tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
+            onKeyDown={(event) => {
+              const last = TABS.length - 1
+              const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length
+                : event.key === 'ArrowLeft' ? (index + last) % TABS.length
+                : event.key === 'Home' ? 0 : event.key === 'End' ? last : null
+              if (next === null) return
+              event.preventDefault()
+              const target = TABS[next].id
+              setTab(target)
+              document.getElementById(tabId(target))?.focus()
+            }}
             className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
               tab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
@@ -69,7 +90,7 @@ export function OrganizerEvent() {
         ))}
       </nav>
 
-      {tab === 'resumen' && (
+      <div {...panelProps('resumen')}>{tab === 'resumen' && (
         <div className="space-y-6">
           <SummaryCards summary={summary} currency={event.currency} showQuoted />
           <CategoryCharts summary={summary} currency={event.currency} />
@@ -78,9 +99,9 @@ export function OrganizerEvent() {
             <ExportButtons event={event} summary={summary} expenses={expenses} quotes={quotes} />
           </div>
         </div>
-      )}
+      )}</div>
 
-      {tab === 'cotizaciones' && (
+      <div {...panelProps('cotizaciones')}>{tab === 'cotizaciones' && (
         <QuotesTab
           eventId={event.id}
           currency={event.currency}
@@ -92,9 +113,9 @@ export function OrganizerEvent() {
             setTab('gastos')
           }}
         />
-      )}
+      )}</div>
 
-      {tab === 'gastos' && (
+      <div {...panelProps('gastos')}>{tab === 'gastos' && (
         <ExpensesTab
           key={draft ? 'draft' : 'plain'}
           eventId={event.id}
@@ -105,9 +126,9 @@ export function OrganizerEvent() {
           onDraftConsumed={() => setDraft(null)}
           onChanged={reload}
         />
-      )}
+      )}</div>
 
-      {tab === 'evento' && (
+      <div {...panelProps('evento')}>{tab === 'evento' && (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="card p-5 lg:col-span-2">
             <h2 className="mb-4 font-semibold text-slate-900">Datos del evento y sponsor</h2>
@@ -142,7 +163,7 @@ export function OrganizerEvent() {
             </button>
           </div>
         </div>
-      )}
+      )}</div>
     </div>
   )
 }

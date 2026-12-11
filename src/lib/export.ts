@@ -24,12 +24,15 @@ function download(blob: Blob, filename: string) {
 }
 
 export function buildCsv(event: PublicEvent, summary: EventSummary, expenses: PublicExpense[], quotes: PublicQuote[]) {
-  const esc = (v: string | number | null | undefined) => {
-    const s = v == null ? '' : String(v)
+  type Cell = string | number | null | { amount: number }
+  const esc = (v: Cell) => {
+    const s = typeof v === 'string' && /^(?:\s*[-=+@＝＋－＠]|[\t\r\n])/.test(v)
+      ? `'${v}`
+      : v == null ? '' : typeof v === 'object' ? v.amount.toFixed(2).replace('.', ',') : String(v)
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const num = (n: number) => n.toFixed(2).replace('.', ',')
-  const lines: (string | number | null)[][] = [
+  const num = (amount: number) => ({ amount })
+  const lines: Cell[][] = [
     ['Evento', event.name],
     ['Fechas', formatDateRange(event.start_date, event.end_date)],
     ['Sponsor', event.sponsor_name ?? ''],

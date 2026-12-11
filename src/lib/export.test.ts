@@ -33,4 +33,9 @@ it('descarga los datos de rendición sin incluir campos internos aunque estén e
   expect(csv).toContain('Fecha;Categoría;Proveedor;Ítem;Monto;Elegida\r\n')
   expect(csv).toContain('01/12/2026;Coffee Break;Panadería;Café;50,00;Sí')
   expect(csv).not.toMatch(/Boleta|Notas|nota-interna|archivo-privado|vinculo-interno|organizador-interno/)
+
+  const textEvent = { ...event, name: '  +Nombre', sponsor_budget: 0 }
+  const safeCsv = buildCsv(textEvent, computeSummary(textEvent, expenses, quotes), expenses, quotes)
+  expect(safeCsv).toContain("Evento;'  +Nombre")
+  expect(safeCsv).toContain('Saldo restante;-40,50')
 })
