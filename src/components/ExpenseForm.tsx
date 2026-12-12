@@ -66,7 +66,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
     const value = parseAmount(amount)
     if (!supplier.trim()) return setError('Indicá el proveedor')
     if (!Number.isFinite(value) || value <= 0) return setError('El monto debe ser mayor a 0')
-    if (receiptError) return
+    if (receiptError && !file && !existingPath) return
     setSaving(true)
     setError(null)
     try {
