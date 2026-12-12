@@ -7,7 +7,7 @@ import { ExpensesTable } from '../components/ExpensesTable'
 import { ExportButtons } from '../components/ExportButtons'
 import { PageMetadata } from '../components/PageMetadata'
 import { QuotesOverview } from '../components/QuotesOverview'
-import { ErrorBox, Loading } from '../components/States'
+import { EventLoadError, Loading } from '../components/States'
 import { SummaryCards } from '../components/SummaryCards'
 import { useAuth } from '../context/AuthContext'
 import { useEventData } from '../hooks/useEventData'
@@ -20,19 +20,13 @@ export function PublicEvent() {
   const { session } = useAuth()
   const { event, quotes, expenses, loading, error, reload } = useEventData(id, api.public, Boolean(session?.isOrganizer))
   const [shareResult, setShareResult] = useState<{ id: string; url: string; copied: boolean } | null>(null)
-  const [retrying, setRetrying] = useState(false)
   const summary = useMemo(() => (event ? computeSummary(event, expenses, quotes) : null), [event, expenses, quotes])
 
-  if (loading || retrying) return <><PageMetadata {...eventMetadata(null)} /><Loading /></>
+  if (loading) return <><PageMetadata {...eventMetadata(null)} /><Loading /></>
   if (error) return (
     <>
       <PageMetadata {...eventMetadata(null)} />
-      <ErrorBox message={error}>
-        <button type="button" className="btn-secondary" onClick={async () => {
-          setRetrying(true)
-          try { await reload() } finally { setRetrying(false) }
-        }}>Reintentar</button>
-      </ErrorBox>
+      <EventLoadError message={error} retry={reload} />
     </>
   )
   if (!event || event.id !== id || (!event.is_public && !session?.isOrganizer) || !summary)

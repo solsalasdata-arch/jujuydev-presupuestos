@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 export function Loading({ label = 'Cargando…' }: { label?: string }) {
   return (
@@ -18,6 +18,26 @@ export function ErrorBox({ message, children }: { message: string; children?: Re
         {children}
       </div>
     </div>
+  )
+}
+
+export function EventLoadError({ message, retry }: { message: string; retry(): Promise<void> }) {
+  const [retrying, setRetrying] = useState(false)
+
+  return (
+    <ErrorBox message={message}>
+      <button
+        type="button"
+        className="btn-secondary"
+        disabled={retrying}
+        onClick={async () => {
+          setRetrying(true)
+          try { await retry() } finally { setRetrying(false) }
+        }}
+      >
+        {retrying ? 'Reintentando…' : 'Reintentar'}
+      </button>
+    </ErrorBox>
   )
 }
 
