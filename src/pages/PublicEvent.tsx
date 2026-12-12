@@ -7,7 +7,7 @@ import { ExpensesTable } from '../components/ExpensesTable'
 import { ExportButtons } from '../components/ExportButtons'
 import { PageMetadata } from '../components/PageMetadata'
 import { QuotesOverview } from '../components/QuotesOverview'
-import { EventLoadError, Loading } from '../components/States'
+import { EventLoadError, PublicReportLoading } from '../components/States'
 import { SummaryCards } from '../components/SummaryCards'
 import { useAuth } from '../context/AuthContext'
 import { useEventData } from '../hooks/useEventData'
@@ -22,7 +22,7 @@ export function PublicEvent() {
   const [shareResult, setShareResult] = useState<{ id: string; url: string; copied: boolean } | null>(null)
   const summary = useMemo(() => (event ? computeSummary(event, expenses, quotes) : null), [event, expenses, quotes])
 
-  if (loading) return <><PageMetadata {...eventMetadata(null)} /><Loading /></>
+  if (loading) return <><PageMetadata {...eventMetadata(null)} /><PublicReportLoading /></>
   if (error) return (
     <>
       <PageMetadata {...eventMetadata(null)} />
@@ -92,7 +92,7 @@ export function PublicEvent() {
         </p>
       )}
       <SummaryCards summary={summary} currency={event.currency} />
-      <CategoryCharts summary={summary} currency={event.currency} />
+      <CategoryCharts summary={summary} currency={event.currency} defer />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
