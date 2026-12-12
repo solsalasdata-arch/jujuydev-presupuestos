@@ -82,11 +82,11 @@ export function ExpensesTable<T extends PublicExpense & Partial<Pick<Expense, 'r
                 {onViewReceipt && (
                   <td className="px-4 py-3 text-center">
                     {e.receipt_path ? (
-                      <button type="button" className="btn-icon text-violet-600" onClick={() => onViewReceipt(e)} title="Ver boleta">
+                      <button type="button" className="btn-icon text-violet-600" onClick={() => onViewReceipt(e)} aria-label={`Ver boleta de ${e.supplier}`}>
                         <ImageIcon size={17} />
                       </button>
                     ) : (
-                      <span className="text-xs text-slate-400">Sin boleta</span>
+                      <span className="text-xs text-slate-600">Sin boleta</span>
                     )}
                   </td>
                 )}
@@ -94,12 +94,12 @@ export function ExpensesTable<T extends PublicExpense & Partial<Pick<Expense, 'r
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       {onEdit && (
-                        <button type="button" className="btn-icon" onClick={() => onEdit(e)} title="Editar">
+                        <button type="button" className="btn-icon" onClick={() => onEdit(e)} aria-label={`Editar gasto de ${e.supplier}`}>
                           <Pencil size={15} />
                         </button>
                       )}
                       {onDelete && (
-                        <button type="button" className="btn-icon hover:text-red-600" onClick={() => onDelete(e)} title="Eliminar">
+                        <button type="button" className="btn-icon hover:text-red-600" onClick={() => onDelete(e)} aria-label={`Eliminar gasto de ${e.supplier}`}>
                           <Trash2 size={15} />
                         </button>
                       )}
@@ -133,7 +133,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick():
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+      className={`min-h-6 rounded-full px-3 py-1 text-xs font-medium transition ${
         active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
       }`}
     >

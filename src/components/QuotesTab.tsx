@@ -94,10 +94,11 @@ export function QuotesTab({ eventId, currency, quotes, expenses, onChanged, onRe
                           onClick={() => run(q.id, () => api.toggleQuoteSelection(q.id))}
                           className={`btn shrink-0 justify-start px-3 py-1.5 sm:w-32 ${
                             q.is_selected
-                              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                              ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                               : 'border border-slate-300 bg-white text-slate-600 hover:border-emerald-400 hover:text-emerald-700'
                           }`}
                           title={q.is_selected ? 'Quitar selección' : 'Marcar como elegida'}
+                          aria-pressed={q.is_selected}
                         >
                           {q.is_selected ? <BadgeCheck size={16} /> : <Circle size={16} />}
                           {q.is_selected ? 'Elegida' : 'Elegir'}
@@ -110,7 +111,7 @@ export function QuotesTab({ eventId, currency, quotes, expenses, onChanged, onRe
                             )}
                           </p>
                           <p className="text-sm text-slate-600">{q.item}</p>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-slate-600">
                             Consultada el {formatDate(q.quoted_at)}
                             {q.notes ? ` · ${q.notes}` : ''}
                           </p>
@@ -118,16 +119,16 @@ export function QuotesTab({ eventId, currency, quotes, expenses, onChanged, onRe
                         <div className="flex items-center justify-between gap-2 sm:justify-end">
                           <span className="text-base font-semibold whitespace-nowrap text-slate-900">{formatMoney(q.amount, currency)}</span>
                           <div className="flex gap-1">
-                            <button type="button" className="btn-icon text-violet-600" title="Registrar gasto con esta cotización" onClick={() => onRegisterExpense(q)}>
+                            <button type="button" className="btn-icon text-violet-600" aria-label={`Registrar gasto con la cotización de ${q.supplier}`} onClick={() => onRegisterExpense(q)}>
                               <ReceiptText size={16} />
                             </button>
-                            <button type="button" className="btn-icon" title="Editar" onClick={() => setEditing(q)}>
+                            <button type="button" className="btn-icon" aria-label={`Editar cotización de ${q.supplier}`} onClick={() => setEditing(q)}>
                               <Pencil size={15} />
                             </button>
                             <button
                               type="button"
                               className="btn-icon hover:text-red-600"
-                              title="Eliminar"
+                              aria-label={`Eliminar cotización de ${q.supplier}`}
                               disabled={busyId === q.id}
                               onClick={() => confirm(`¿Eliminar la cotización de ${q.supplier}?`) && run(q.id, () => api.deleteQuote(q.id))}
                             >

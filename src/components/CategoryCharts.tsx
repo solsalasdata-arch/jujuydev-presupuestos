@@ -19,7 +19,7 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={pieData} dataKey="spent" nameKey="label" innerRadius="55%" outerRadius="85%" paddingAngle={2} stroke="none" animationDuration={500}>
+                  <Pie data={pieData} dataKey="spent" nameKey="label" innerRadius="55%" outerRadius="85%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                     {pieData.map((c) => (
                       <Cell key={c.category} fill={c.color} />
                     ))}
@@ -55,8 +55,8 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
               <YAxis tickFormatter={(v) => formatCompact(Number(v))} tick={{ fontSize: 12, fill: '#64748b' }} tickLine={false} axisLine={false} width={48} />
               <Tooltip formatter={money} cursor={{ fill: '#f1f5f9' }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              {hasQuotes && <Bar dataKey="quoted" name="Cotizado (elegido)" fill="#cbd5e1" radius={[6, 6, 0, 0]} animationDuration={500} />}
-              <Bar dataKey="spent" name="Gastado" fill="#9945ff" radius={[6, 6, 0, 0]} animationDuration={500}>
+              {hasQuotes && <Bar dataKey="quoted" name="Cotizado (elegido)" fill="#cbd5e1" radius={[6, 6, 0, 0]} isAnimationActive={false} />}
+              <Bar dataKey="spent" name="Gastado" fill="#9945ff" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {summary.byCategory.map((c) => (
                   <Cell key={c.category} fill={c.color} />
                 ))}

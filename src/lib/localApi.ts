@@ -1,6 +1,7 @@
 import type { Api, Session } from './api'
 import { categoryLabel } from './categories'
 import { compressImage, fileToDataUrl } from './image'
+import { validateReceipt } from './receiptValidation'
 import type { Category, EventItem, Expense, ExpenseInput, PublicEvent, PublicExpense, PublicQuote, Quote, ReceiptChange } from './types'
 
 /** Implementación "modo demo": guarda todo en localStorage (sin Supabase). */
@@ -16,7 +17,14 @@ interface Db {
 }
 
 const listeners = new Set<() => void>()
-const uid = () => crypto.randomUUID()
+function uid() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
 const now = () => new Date().toISOString()
 const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 60))
 
@@ -52,6 +60,8 @@ function requireOrganizer() {
 
 async function receiptData(change?: ReceiptChange): Promise<string | null | undefined> {
   if (change?.file) {
+    const reason = validateReceipt(change.file)
+    if (reason) throw new Error(reason)
     const small = change.file.type === 'application/pdf' ? change.file : await compressImage(change.file, 1100, 0.72)
     return fileToDataUrl(small)
   }

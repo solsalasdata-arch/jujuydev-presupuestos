@@ -1,6 +1,7 @@
 import type { Api, Session } from './api'
 import { compressImage } from './image'
 import { readAllPages } from './pagination'
+import { validateReceipt } from './receiptValidation'
 import { RECEIPTS_BUCKET, supabase } from './supabase'
 import type { EventItem, Expense, PublicEvent, PublicExpense, PublicQuote, Quote } from './types'
 
@@ -30,6 +31,8 @@ async function currentSession(): Promise<Session | null> {
 }
 
 async function uploadReceipt(eventId: string, file: File): Promise<string> {
+  const reason = validateReceipt(file)
+  if (reason) throw new Error(reason)
   const prepared = await compressImage(file)
   const extension = prepared.name.match(/\.([a-z0-9]{1,10})$/i)?.[1].toLowerCase()
   const ext = extension ?? (prepared.type === 'application/pdf' ? 'pdf' : 'jpg')
