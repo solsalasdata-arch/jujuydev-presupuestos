@@ -26,6 +26,20 @@ test('has no automatically detected WCAG AA violations on the mobile home', asyn
   expect(results.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([])
 })
 
+test('shows the report totals before loading the offscreen charts on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('/')
+  await page.getByRole('link', { name: /Hackathon/ }).first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hackathon')
+  await expect(page.getByText('Total gastado')).toBeVisible()
+  const charts = page.locator('.recharts-wrapper')
+  await expect(charts).toHaveCount(0)
+
+  await page.getByRole('heading', { name: 'Gastos por categoría', exact: true }).scrollIntoViewIfNeeded()
+  await expect(charts).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Detalle de gastos' })).toBeVisible()
+})
+
 test('keeps organizer pages out of search and announces a rejected login', async ({ page }) => {
   await page.goto('/organizador')
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex')

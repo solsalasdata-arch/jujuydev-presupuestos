@@ -64,6 +64,8 @@ test('ignores a report response that arrives after navigating to another event',
 
   await page.goto('/evento/slow')
   await expect(page.locator('html')).toHaveAttribute('data-slow-reads', 'pending')
+  await expect(page.getByRole('status')).toHaveText('Cargando…')
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
   await page.evaluate(() => {
     history.pushState(null, '', '/evento/current')
     window.dispatchEvent(new PopStateEvent('popstate'))

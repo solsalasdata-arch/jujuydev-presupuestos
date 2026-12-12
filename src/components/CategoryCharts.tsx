@@ -1,15 +1,48 @@
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatCompact, formatMoney } from '../lib/format'
+import { useEffect, useRef, useState } from 'react'
+import { formatMoney } from '../lib/format'
 import type { EventSummary } from '../lib/summary'
 import type { Currency } from '../lib/types'
 
-export function CategoryCharts({ summary, currency }: { summary: EventSummary; currency: Currency }) {
+export function CategoryCharts({ summary, currency, defer = false }: { summary: EventSummary; currency: Currency; defer?: boolean }) {
+  const section = useRef<HTMLElement>(null)
+  const [plots, setPlots] = useState<typeof import('./CategoryPlots') | 'error' | null>(null)
   const pieData = summary.byCategory.filter((c) => c.spent > 0)
   const hasQuotes = summary.byCategory.some((c) => c.quoted > 0)
-  const money = (v: unknown) => formatMoney(Number(v), currency)
+
+  useEffect(() => {
+    let active = true
+    const load = () => {
+      void import('./CategoryPlots').then(
+        (module) => { if (active) setPlots(module) },
+        () => { if (active) setPlots('error') },
+      )
+    }
+    const element = section.current
+    let observer: IntersectionObserver | undefined
+    if (defer && element && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(([entry], observer) => {
+        if (!entry?.isIntersecting) return
+        observer.disconnect()
+        if (active) load()
+      }, { rootMargin: '160px' })
+      observer.observe(element)
+    } else {
+      load()
+    }
+    return () => {
+      active = false
+      observer?.disconnect()
+    }
+  }, [defer])
+
+  const placeholder = (
+    <p className="grid h-full place-items-center text-sm text-slate-500">
+      {plots === 'error' ? 'No se pudo cargar el gráfico.' : 'Cargando gráfico…'}
+    </p>
+  )
 
   return (
-    <section className="grid gap-4 lg:grid-cols-5">
+    <section ref={section} className="grid gap-4 lg:grid-cols-5">
       <div className="card p-5 lg:col-span-2">
         <h3 className="text-sm font-semibold text-slate-900">Gastos por categoría</h3>
         {pieData.length === 0 ? (
@@ -17,16 +50,7 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
         ) : (
           <>
             <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pieData} dataKey="spent" nameKey="label" innerRadius="55%" outerRadius="85%" paddingAngle={2} stroke="none" isAnimationActive={false}>
-                    {pieData.map((c) => (
-                      <Cell key={c.category} fill={c.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={money} />
-                </PieChart>
-              </ResponsiveContainer>
+              {plots && plots !== 'error' ? <plots.DonutPlot categories={pieData} currency={currency} /> : placeholder}
             </div>
             <ul className="mt-2 space-y-1.5 text-sm">
               {pieData.map((c) => (
@@ -48,21 +72,7 @@ export function CategoryCharts({ summary, currency }: { summary: EventSummary; c
       <div className="card p-5 lg:col-span-3">
         <h3 className="text-sm font-semibold text-slate-900">{hasQuotes ? 'Cotizado vs. gastado real' : 'Gasto por categoría'}</h3>
         <div className="mt-2 h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={summary.byCategory} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} interval={0} angle={-20} textAnchor="end" height={44} />
-              <YAxis tickFormatter={(v) => formatCompact(Number(v))} tick={{ fontSize: 12, fill: '#64748b' }} tickLine={false} axisLine={false} width={48} />
-              <Tooltip formatter={money} cursor={{ fill: '#f1f5f9' }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              {hasQuotes && <Bar dataKey="quoted" name="Cotizado (elegido)" fill="#cbd5e1" radius={[6, 6, 0, 0]} isAnimationActive={false} />}
-              <Bar dataKey="spent" name="Gastado" fill="#9945ff" radius={[6, 6, 0, 0]} isAnimationActive={false}>
-                {summary.byCategory.map((c) => (
-                  <Cell key={c.category} fill={c.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          {plots && plots !== 'error' ? <plots.BarPlot categories={summary.byCategory} currency={currency} hasQuotes={hasQuotes} /> : placeholder}
         </div>
       </div>
     </section>

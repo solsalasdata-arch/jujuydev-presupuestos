@@ -9,6 +9,10 @@ export function Loading({ label = 'Cargando…' }: { label?: string }) {
   )
 }
 
+export function PublicReportLoading() {
+  return <div className="min-h-svh"><Loading /></div>
+}
+
 export function ErrorBox({ message, children }: { message: string; children?: ReactNode }) {
   return (
     <div className="card flex items-start gap-3 border-red-200 bg-red-50 p-4 text-sm text-red-700">

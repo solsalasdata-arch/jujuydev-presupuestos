@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { PageMetadata } from './components/PageMetadata'
-import { Loading } from './components/States'
+import { Loading, PublicReportLoading } from './components/States'
 import { AuthProvider } from './context/AuthContext'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
@@ -19,7 +19,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
-            <Route path="evento/:id" element={<Suspense fallback={<Loading />}><PublicEvent /></Suspense>} />
+            <Route path="evento/:id" element={<Suspense fallback={<PublicReportLoading />}><PublicEvent /></Suspense>} />
             <Route path="organizador" element={
               <>
                 <PageMetadata title="Organizador · JujuyDev" />
