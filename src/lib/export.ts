@@ -80,29 +80,53 @@ export async function exportPdf(event: PublicEvent, summary: EventSummary, expen
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const money = (n: number) => formatMoney(n, event.currency)
   const pageW = doc.internal.pageSize.getWidth()
+  const margin = 40
+  const textW = pageW - 2 * margin
   const lastY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY
+  const sectionHeading = (content: string, colSpan: number) => [{
+    content,
+    colSpan,
+    styles: {
+      fontSize: 13,
+      textColor: [15, 23, 42] as [number, number, number],
+      fillColor: 255,
+      cellPadding: { top: 8, right: 0, bottom: 6, left: 0 },
+    },
+  }]
 
-  doc.setFillColor(15, 23, 42)
-  doc.rect(0, 0, pageW, 92, 'F')
-  doc.setFillColor(153, 69, 255)
-  doc.rect(0, 92, pageW / 2, 4, 'F')
-  doc.setFillColor(20, 241, 149)
-  doc.rect(pageW / 2, 92, pageW / 2, 4, 'F')
-  doc.setTextColor(255, 255, 255)
+  doc.setProperties({ title: event.name, subject: 'Rendición de gastos y cotizaciones', author: 'JujuyDev' })
+  doc.setLanguage('es-AR')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(18)
-  doc.text(event.name, 40, 42)
+  const title = doc.splitTextToSize(event.name, textW) as string[]
+  const titleY = 38
+  const metaY = titleY + title.length * doc.getLineHeight() + 5
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   const meta = [formatDateRange(event.start_date, event.end_date), event.location, event.sponsor_name && `Sponsor: ${event.sponsor_name}`]
     .filter(Boolean)
     .join('  ·  ')
-  doc.text(meta, 40, 62)
-  doc.text(`JujuyDev · Reporte de transparencia · generado el ${new Date().toLocaleString('es-AR')}`, 40, 78)
+  const details = doc.splitTextToSize(meta, textW) as string[]
+  const generatedY = metaY + details.length * doc.getLineHeight() + 4
+  const headerHeight = generatedY + 14
+  doc.setFillColor(15, 23, 42)
+  doc.rect(0, 0, pageW, headerHeight, 'F')
+  doc.setFillColor(153, 69, 255)
+  doc.rect(0, headerHeight, pageW / 2, 4, 'F')
+  doc.setFillColor(20, 241, 149)
+  doc.rect(pageW / 2, headerHeight, pageW / 2, 4, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.text(title, margin, titleY)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.text(details, margin, metaY)
+  doc.text(`JujuyDev · Moneda: ${event.currency} · Generado el ${new Date().toLocaleString('es-AR')}`, margin, generatedY)
 
   doc.setTextColor(15, 23, 42)
   autoTable(doc, {
-    startY: 116,
+    startY: headerHeight + 24,
     theme: 'grid',
     head: [['Presupuesto del sponsor', 'Total gastado', 'Saldo restante', '% ejecutado']],
     body: [[money(summary.budget), money(summary.spent), money(summary.remaining), `${summary.pctUsed.toFixed(1)} %`]],
@@ -129,51 +153,65 @@ export async function exportPdf(event: PublicEvent, summary: EventSummary, expen
     },
   })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text('Detalle de gastos', 40, lastY() + 30)
   autoTable(doc, {
-    startY: lastY() + 40,
-    head: [['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto']],
-    body: expenses.map((x) => [
+    startY: lastY() + 20,
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    rowPageBreak: 'avoid',
+    head: [sectionHeading('Detalle de gastos', 5), ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Monto']],
+    body: expenses.length ? expenses.map((x) => [
       formatDate(x.expense_date),
       x.supplier,
       categoryLabel(x.category),
       x.description ?? '',
       money(x.amount),
-    ]),
-    headStyles: { fillColor: [153, 69, 255] },
+    ]) : [[{ content: 'Sin gastos registrados', colSpan: 5 }]],
+    foot: [[{ content: 'Total de gastos', colSpan: 4 }, money(summary.spent)]],
+    headStyles: { fillColor: [109, 40, 217] },
+    footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
     columnStyles: { 4: { halign: 'right' } },
+    didParseCell: (data) => {
+      if (data.column.index === 4) data.cell.styles.halign = 'right'
+    },
   })
 
   if (quotes.length) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(13)
-    doc.text('Cotizaciones consultadas', 40, lastY() + 30)
     autoTable(doc, {
-      startY: lastY() + 40,
-      head: [['Fecha', 'Categoría', 'Proveedor', 'Ítem', 'Monto', 'Elegida']],
+      startY: lastY() + 20,
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid',
+      head: [sectionHeading('Cotizaciones consultadas', 6), ['Fecha', 'Categoría', 'Proveedor', 'Ítem', 'Monto', 'Elegida']],
       body: quotes.map((q) => [
         formatDate(q.quoted_at),
         categoryLabel(q.category),
         q.supplier,
         q.item,
         money(q.amount),
-        q.is_selected ? 'Sí' : '',
+        q.is_selected ? 'Sí' : 'No',
       ]),
-      headStyles: { fillColor: [20, 184, 166] },
+      headStyles: { fillColor: [15, 118, 110] },
       columnStyles: { 4: { halign: 'right' }, 5: { halign: 'center', fontStyle: 'bold' } },
+      didParseCell: (data) => {
+        if (data.section !== 'head') return
+        if (data.column.index === 4) data.cell.styles.halign = 'right'
+        if (data.column.index === 5) data.cell.styles.halign = 'center'
+      },
     })
   }
 
   const pages = doc.getNumberOfPages()
+  const footerY = doc.internal.pageSize.getHeight() - 20
+  const publicUrl = event.is_public
+    ? new URL(`/evento/${encodeURIComponent(event.id)}`, window.location.origin).href
+    : null
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(100, 116, 139)
-    doc.text(`${window.location.origin}/evento/${event.id}`, 40, doc.internal.pageSize.getHeight() - 20)
-    doc.text(`Página ${i} de ${pages}`, pageW - 40, doc.internal.pageSize.getHeight() - 20, { align: 'right' })
+    if (publicUrl) doc.textWithLink('Ver rendición pública', margin, footerY, { url: publicUrl })
+    else doc.text('Rendición de un evento privado', margin, footerY)
+    doc.text(`Página ${i} de ${pages}`, pageW - margin, footerY, { align: 'right' })
   }
 
   doc.save(`${slug(event.name)}-presupuesto.pdf`)
