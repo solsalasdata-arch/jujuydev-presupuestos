@@ -1,5 +1,5 @@
 import { KeyRound, Loader2, ShieldCheck } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Field, FormError } from '../components/Field'
 import { useAuth } from '../context/AuthContext'
 import { api, errorMessage } from '../lib/api'
@@ -10,6 +10,8 @@ export function OrganizerLogin() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const errorId = useId()
+  const hintId = useId()
   const demo = api.mode === 'demo'
 
   async function submit(e: FormEvent) {
@@ -43,7 +45,7 @@ export function OrganizerLogin() {
               <input type="email" className="input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
           )}
-          <Field label={demo ? 'Clave' : 'Contraseña'} hint={demo ? 'En modo demo la clave por defecto es "jujuydev".' : undefined}>
+          <Field label={demo ? 'Clave' : 'Contraseña'}>
             <input
               type="password"
               className="input"
@@ -51,9 +53,12 @@ export function OrganizerLogin() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              aria-describedby={[demo ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined}
+              aria-invalid={error ? true : undefined}
             />
           </Field>
-          <FormError message={error} />
+          {demo && <p id={hintId} className="text-xs text-slate-600">En modo demo la clave por defecto es «jujuydev».</p>}
+          <FormError message={error} id={errorId} />
           <button className="btn-primary w-full" disabled={busy}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Ingresar
           </button>

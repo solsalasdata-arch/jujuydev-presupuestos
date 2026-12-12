@@ -15,6 +15,7 @@ begin
     or (select count(*) from public.published_quotes) <> 1
     or has_table_privilege(current_user, 'public.quotes', 'select')
     or has_function_privilege(current_user, 'public.claim_receipt_cleanup()', 'execute')
+    or has_function_privilege(current_user, 'public.toggle_quote_selection(uuid)', 'execute')
     or exists (select from information_schema.columns
       where table_name = 'published_quotes' and column_name = 'notes') then
     raise exception 'anonymous access exceeds public contract';
@@ -22,6 +23,18 @@ begin
 end
 $$;
 reset role;
+
+do $$
+begin
+  if not exists (
+    select from pg_catalog.pg_proc
+    where oid = 'public.is_organizer()'::regprocedure
+      and prosecdef and 'search_path=""' = any(proconfig)
+  ) then
+    raise exception 'organizer helper has an unsafe search path';
+  end if;
+end
+$$;
 
 select set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000000', true);
 set role authenticated;
@@ -49,6 +62,10 @@ declare
   abandoned constant text := '10000000-1000-0000-0000-000000000000/50000000-5000-0000-0000-000000000000.pdf';
   expense_id uuid;
 begin
+  perform public.toggle_quote_selection(quote_id);
+  if not exists (select from public.quotes where id = quote_id and is_selected) then
+    raise exception 'organizer could not select a quote';
+  end if;
   begin
     insert into storage.objects values ('boletas', path);
     raise exception 'unreserved upload succeeded';

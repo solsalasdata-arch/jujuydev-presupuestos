@@ -1,11 +1,12 @@
 import { Camera, Loader2, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { useReceiptFile } from '../hooks/useReceiptFile'
 import { errorMessage } from '../lib/api'
 import { CATEGORIES } from '../lib/categories'
 import { formatMoney, todayISO } from '../lib/format'
 import type { Category, Currency, Expense, ExpenseInput, Quote, ReceiptChange } from '../lib/types'
 import { parseAmount } from '../lib/amount'
+import { receiptAccept, validateReceipt } from '../lib/receiptValidation'
 import { Field, FormError } from './Field'
 
 export interface ExpenseDraft {
@@ -26,8 +27,6 @@ interface Props {
   onCancel(): void
 }
 
-const MAX_MB = 15
-
 export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmit, onCancel }: Props) {
   const [date, setDate] = useState(initial?.expense_date ?? todayISO())
   const [supplier, setSupplier] = useState(initial?.supplier ?? draft?.supplier ?? '')
@@ -41,6 +40,8 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
   const file = attachment?.file
   const [removeExisting, setRemoveExisting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [receiptError, setReceiptError] = useState<string | null>(null)
+  const receiptErrorId = useId()
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -48,7 +49,10 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
   }, [attachment])
 
   function chooseFile(file: File | undefined) {
-    if (file) setAttachment({ file, url: URL.createObjectURL(file) })
+    if (!file) return
+    const reason = validateReceipt(file)
+    setReceiptError(reason)
+    if (!reason) setAttachment({ file, url: URL.createObjectURL(file) })
   }
 
   const categoryQuotes = useMemo(() => quotes.filter((q) => q.category === category), [quotes, category])
@@ -62,7 +66,7 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
     const value = parseAmount(amount)
     if (!supplier.trim()) return setError('Indicá el proveedor')
     if (!Number.isFinite(value) || value <= 0) return setError('El monto debe ser mayor a 0')
-    if (file && file.size > MAX_MB * 1024 * 1024) return setError(`La foto supera los ${MAX_MB} MB`)
+    if (receiptError) return
     setSaving(true)
     setError(null)
     try {
@@ -136,14 +140,15 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
               <p className="text-slate-600">{file ? file.name : 'Boleta actual'}</p>
               {existingPath && !shownUrl && <p className="text-slate-600">{existing ? 'No se pudo cargar la vista previa.' : 'Cargando boleta…'}</p>}
               <div className="flex flex-wrap gap-2">
-                <label className="btn-secondary cursor-pointer py-1.5">
+                <label className="btn-secondary cursor-pointer py-1.5 focus-within:outline-2 focus-within:outline-offset-2">
                   <Camera size={15} /> Reemplazar
-                  <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => chooseFile(e.target.files?.[0])} />
+                  <input type="file" accept={receiptAccept} className="sr-only" aria-describedby={receiptError ? receiptErrorId : undefined} aria-invalid={receiptError ? true : undefined} onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = '' }} />
                 </label>
                 <button
                   type="button"
                   className="btn-danger py-1.5"
                   onClick={() => {
+                    setReceiptError(null)
                     if (file) setAttachment(null)
                     else setRemoveExisting(true)
                   }}
@@ -154,16 +159,20 @@ export function ExpenseForm({ eventId, currency, quotes, initial, draft, onSubmi
             </div>
           </div>
         ) : (
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500 transition hover:border-violet-400 hover:bg-violet-50/40">
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600 transition hover:border-violet-400 hover:bg-violet-50/40 focus-within:outline-2 focus-within:outline-offset-2">
             <Camera size={22} className="text-violet-500" />
             <span>
               <span className="font-medium text-violet-700">Sacá o elegí una foto</span> de la boleta física
             </span>
-            <span className="text-xs">JPG, PNG, HEIC o PDF · se comprime automáticamente</span>
-            <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => chooseFile(e.target.files?.[0])} />
+            <span className="text-xs">JPG, PNG, WebP, HEIC, HEIF o PDF · máximo 10 MB</span>
+            <input type="file" accept={receiptAccept} className="sr-only" aria-describedby={receiptError ? receiptErrorId : undefined} aria-invalid={receiptError ? true : undefined} onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = '' }} />
           </label>
         )}
       </div>
+      <FormError message={receiptError} id={receiptErrorId} />
+      {receiptError && !file && !existingPath && (
+        <button type="button" className="btn-secondary" onClick={() => setReceiptError(null)}>Continuar sin comprobante</button>
+      )}
 
       <FormError message={error} />
       <div className="flex justify-end gap-2">

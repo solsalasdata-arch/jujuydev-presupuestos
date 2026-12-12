@@ -80,8 +80,17 @@ el frontend nuevo. No vuelvas a correr `schema.sql` para una instancia existente
    pendiente de las boletas. Aplicala en la misma ventana que el frontend nuevo: la versión anterior no
    reserva archivos y, una vez aplicada, no podrá subir nuevas boletas. Los archivos adjuntos existentes se conservan.
 4. [`004_expense_quote_integrity.sql`](./migrations/004_expense_quote_integrity.sql): exige que los gastos
-   y sus cotizaciones pertenezcan al mismo evento y categoría. Si ya aplicaste 001/002, ejecutá solo 003/004.
+   y sus cotizaciones pertenezcan al mismo evento y categoría.
    La migración 004 se detiene sin modificar datos si encuentra vínculos históricos inconsistentes.
+5. [`005_function_privileges.sql`](./migrations/005_function_privileges.sql): fija el `search_path` de
+   las funciones de roles y selección, y quita el acceso anónimo a la selección de cotizaciones. Si ya
+   aplicaste 001–004, ejecutá solo 005. Puede repetirse, no reescribe tablas ni requiere un despliegue
+   simultáneo. La función de roles sigue disponible para las vistas públicas.
+
+Ante una regresión tras 005, revertí únicamente el parámetro de la función afectada con
+`ALTER FUNCTION public.is_organizer() SET search_path = public;` o
+`ALTER FUNCTION public.toggle_quote_selection(uuid) SET search_path = public;`. No restaures el acceso
+de `PUBLIC` a las RPC: los clientes no lo necesitan.
 
 Si todavía no aplicaste 001, coordiná el cambio con el despliegue: el frontend anterior a esa migración
 consulta las tablas directamente y usa URLs públicas. Después verificá que las rutas anteriores sean rechazadas
@@ -129,6 +138,14 @@ Las rendiciones publicadas actualizan el título y la descripción en el navegad
 y no disponibles solicitan no ser indexadas y no usan el nombre del evento en los metadatos.
 El HTML inicial es común a todas las rutas: las vistas previas de redes que no ejecutan JavaScript
 no pueden mostrar metadatos específicos por evento.
+En Vercel las rutas del panel también devuelven `X-Robots-Tag: noindex`; no las bloquees en
+`robots.txt`, porque los rastreadores necesitan poder leer la directiva.
+
+El build aplica una CSP que permite scripts del mismo origen y las conexiones al origen de Supabase
+configurado en tiempo de compilación. Los encabezados de Vercel bloquean la incrustación en iframes;
+si desplegás en otro proveedor, configurá allí las protecciones equivalentes de `vercel.json`.
+La lista MIME y el límite de 10 MB del formulario coinciden con los de Storage. El servidor es quien
+aplica el límite y los permisos de subida; la comprobación en el navegador es solo feedback temprano.
 
 ## Scripts
 
@@ -138,6 +155,8 @@ no pueden mostrar metadatos específicos por evento.
 | `npm run build` | Type-check + build de producción |
 | `npm run lint` | oxlint |
 | `npm test` | Pruebas de montos, configuración, paginación, lectura demo, exportación CSV, selección de adaptador y búsqueda/metadatos |
+| `npm test -- --coverage` | Cobertura de Vitest |
+| `npm run test:e2e` | Playwright sobre un build explícito en modo demo; antes, instalá Chromium con `npx playwright install chromium` |
 | `npm run preview` | Sirve el build |
 
-GitHub Actions verifica instalación reproducible, lint, pruebas, build y migraciones con PostgreSQL de prueba.
+GitHub Actions verifica instalación reproducible, lint, pruebas, build, Playwright con axe y migraciones con PostgreSQL de prueba.
