@@ -13,35 +13,46 @@ export function useEventData<E extends PublicEvent, Q extends PublicQuote, X ext
   reader: EventReader<E, Q, X>,
   isOrganizer = false,
 ) {
-  const [event, setEvent] = useState<E | null>(null)
-  const [quotes, setQuotes] = useState<Q[]>([])
-  const [expenses, setExpenses] = useState<X[]>([])
   const query = useMemo(() => ({ eventId, reader, isOrganizer }), [eventId, reader, isOrganizer])
-  const [loaded, setLoaded] = useState<typeof query | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<{
+    query: typeof query
+    data: { event: E | null; quotes: Q[]; expenses: X[] } | null
+    error: string | null
+  } | null>(null)
+  const activeQuery = useRef<typeof query | null>(null)
   const requestId = useRef(0)
 
   const load = useCallback(async () => {
     const { eventId, reader } = query
-    if (!eventId) return
+    if (!eventId || activeQuery.current !== query) return
     const request = ++requestId.current
-    await readEvent(reader, eventId).then(([ev, qs, xs]) => {
-      if (request !== requestId.current) return
-      setEvent(ev)
-      setQuotes(qs)
-      setExpenses(xs)
-      setError(null)
+    await readEvent(reader, eventId).then(([event, quotes, expenses]) => {
+      if (request === requestId.current) setResult({ query, data: { event, quotes, expenses }, error: null })
     }, (err: unknown) => {
-      if (request === requestId.current) setError(errorMessage(err))
-    }).finally(() => {
-      if (request === requestId.current) setLoaded(query)
+      if (request === requestId.current) setResult({ query, data: null, error: errorMessage(err) })
     })
   }, [query])
 
   useEffect(() => {
+    activeQuery.current = query
     void load()
-    return () => { requestId.current += 1 }
-  }, [load])
+    return () => {
+      activeQuery.current = null
+      requestId.current += 1
+    }
+  }, [load, query])
 
-  return { event, quotes, expenses, loading: Boolean(eventId) && loaded !== query, error, reload: load, setEvent }
+  const setEvent = (event: E) => setResult((previous) => previous?.query === query && previous.data
+    ? { ...previous, data: { ...previous.data, event } }
+    : previous)
+  const current = result?.query === query ? result : null
+  return {
+    event: current?.data?.event ?? null,
+    quotes: current?.data?.quotes ?? [],
+    expenses: current?.data?.expenses ?? [],
+    loading: Boolean(eventId) && !current,
+    error: current?.error ?? null,
+    reload: load,
+    setEvent,
+  }
 }

@@ -8,7 +8,7 @@ import { type ExpenseDraft } from '../components/ExpenseForm'
 import { ExpensesTab } from '../components/ExpensesTab'
 import { ExportButtons } from '../components/ExportButtons'
 import { QuotesTab } from '../components/QuotesTab'
-import { ErrorBox, Loading } from '../components/States'
+import { ErrorBox, EventLoadError, Loading } from '../components/States'
 import { SummaryCards } from '../components/SummaryCards'
 import { useEventData } from '../hooks/useEventData'
 import { api, errorMessage } from '../lib/api'
@@ -40,7 +40,7 @@ export function OrganizerEvent() {
   const summary = useMemo(() => (event ? computeSummary(event, expenses, quotes) : null), [event, expenses, quotes])
 
   if (loading) return <Loading />
-  if (error) return <ErrorBox message={error} />
+  if (error) return <EventLoadError message={error} retry={reload} />
   if (!event || !summary) return <ErrorBox message="El evento no existe." />
 
   return (
